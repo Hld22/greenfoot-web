@@ -1,18 +1,106 @@
-<script type="module">
-  const status = document.getElementById("status");
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenfoot Web – Szenario-Test</title>
 
-  try {
-    status.textContent = "CheerpJ wird geladen …";
+  <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
 
-    await cheerpjInit({ version: 25 });
-    cheerpjCreateDisplay(900, 650, document.getElementById("display"));
+  <style>
+    * {
+      box-sizing: border-box;
+    }
 
-    status.textContent = "Java 25 bereit – starte Planet_1.03.jar …";
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #101820;
+      color: #edf3f7;
+      font: 16px system-ui, sans-serif;
+    }
 
-    const exitCode = await cheerpjRunJar("/app/poc/Planet_1.03.jar");
-    status.textContent = `Programm beendet (Exit-Code ${exitCode}).`;
-  } catch (error) {
-    status.textContent = "Fehler beim Starten: " + String(error);
-    console.error(error);
-  }
-</script>
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin-top: 0;
+      color: #8ce28f;
+    }
+
+    #status {
+      padding: 14px 16px;
+      margin: 16px 0;
+      border: 1px solid #40525d;
+      border-radius: 8px;
+      background: #263640;
+      overflow-wrap: anywhere;
+    }
+
+    #display {
+      width: 100%;
+      min-height: 620px;
+      overflow: auto;
+      border: 1px solid #40525d;
+      border-radius: 8px;
+      background: #17191c;
+    }
+
+    .note {
+      color: #bac7d0;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Greenfoot Web – Szenario-Test</h1>
+
+    <p id="status">Bereit zum Laden.</p>
+
+    <div id="display"></div>
+
+    <p class="note">
+      Technischer Test: Das exportierte Greenfoot-Szenario wird mit CheerpJ
+      im Browser gestartet. Das Ergebnis prüft noch nicht, ob alle
+      Greenfoot-Funktionen kompatibel sind.
+    </p>
+  </main>
+
+  <script type="module">
+    const status = document.getElementById("status");
+    const display = document.getElementById("display");
+
+    try {
+      status.textContent = "CheerpJ wird initialisiert (Java 25) …";
+
+      await cheerpjInit({
+        version: 25,
+        status: "default"
+      });
+
+      cheerpjCreateDisplay(-1, -1, display);
+
+      // GitHub-Pages-Projektseiten liegen in einem Unterordner,
+      // zum Beispiel /greenfoot-web/. Diese Zeile berücksichtigt das.
+      const repositoryRoot = new URL("../", window.location.href).pathname;
+      const jarPath = "/app" + repositoryRoot + "poc/Planet_1.03.jar";
+
+      status.textContent = "CheerpJ ist bereit. Starte " + jarPath + " …";
+
+      const exitCode = await cheerpjRunJar(jarPath);
+
+      status.textContent =
+        "Das Java-Programm wurde beendet. Exit-Code: " + exitCode;
+    } catch (error) {
+      console.error("Fehler beim Starten des Szenarios:", error);
+      status.textContent =
+        "Fehler beim Starten: " +
+        (error && error.message ? error.message : String(error));
+    }
+  </script>
+</body>
+</html>
