@@ -1,34 +1,18 @@
-<!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Greenfoot Web – Java-Laufzeittest</title>
-  <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
-  <style>
-    body { font: 16px system-ui, sans-serif; margin: 2rem; background: #101820; color: #e8eef2; }
-    #status { padding: 1rem; border-radius: 8px; background: #263640; }
-    #display { margin-top: 1rem; }
-  </style>
-</head>
-<body>
-  <h1>Greenfoot Web – Java-Laufzeittest</h1>
-  <p id="status">CheerpJ wird geladen …</p>
-  <div id="display"></div>
-  <p>Technischer Test: Java-Laufzeit im Browser. Noch kein Greenfoot-Projekt.</p>
-  <p>Built with CheerpJ</p>
+<script type="module">
+  const status = document.getElementById("status");
 
-  <script type="module">
-    const status = document.getElementById("status");
+  try {
+    status.textContent = "CheerpJ wird geladen …";
 
-    try {
-      await cheerpjInit({ version: 25 });
-      cheerpjCreateDisplay(640, 360, document.getElementById("display"));
-      status.textContent = "CheerpJ wurde im Browser initialisiert (Java 25).";
-    } catch (error) {
-      status.textContent = "Fehler beim Laden: " + String(error);
-      console.error(error);
-    }
-  </script>
-</body>
-</html>
+    await cheerpjInit({ version: 25 });
+    cheerpjCreateDisplay(900, 650, document.getElementById("display"));
+
+    status.textContent = "Java 25 bereit – starte Planet_1.03.jar …";
+
+    const exitCode = await cheerpjRunJar("/app/poc/Planet_1.03.jar");
+    status.textContent = `Programm beendet (Exit-Code ${exitCode}).`;
+  } catch (error) {
+    status.textContent = "Fehler beim Starten: " + String(error);
+    console.error(error);
+  }
+</script>
