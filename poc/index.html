@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Greenfoot Web – Szenario-Test</title>
+  <title>Greenfoot Web – WebLauncher-Test</title>
 
   <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
 
@@ -57,22 +57,28 @@
 
 <body>
   <main>
-    <h1>Greenfoot Web – Szenario-Test</h1>
+    <h1>Greenfoot Web – WebLauncher-Test</h1>
 
     <p id="status">Bereit zum Laden.</p>
 
     <div id="display"></div>
 
     <p class="note">
-      Technischer Test: Das exportierte Greenfoot-Szenario wird mit CheerpJ
-      im Browser gestartet. Das Ergebnis prüft noch nicht, ob alle
-      Greenfoot-Funktionen kompatibel sind.
+      Dieser Test startet die Java-Klasse WebLauncher direkt. Er umgeht
+      den normalen Greenfoot-Programmstarter, testet aber noch nicht die
+      vollständige Greenfoot-Oberfläche.
     </p>
   </main>
 
   <script type="module">
     const status = document.getElementById("status");
     const display = document.getElementById("display");
+
+    // Muss exakt dem Namen deiner hochgeladenen Test-JAR entsprechen.
+    const jarFileName = "Planet_test.jar";
+
+    // WebLauncher muss im Standardpaket liegen.
+    const mainClassName = "WebLauncher";
 
     try {
       status.textContent = "CheerpJ wird initialisiert (Java 25) …";
@@ -84,22 +90,23 @@
 
       cheerpjCreateDisplay(-1, -1, display);
 
-      // GitHub-Pages-Projektseiten liegen in einem Unterordner,
-      // zum Beispiel /greenfoot-web/. Diese Zeile berücksichtigt das.
+      // Ermittelt automatisch den Pfad der GitHub-Pages-Projektseite.
       const repositoryRoot = new URL("../", window.location.href).pathname;
-      const jarPath = "/app" + repositoryRoot + "poc/Planet_1.03.jar";
-
-      status.textContent = "CheerpJ ist bereit. Starte " + jarPath + " …";
-
-      const exitCode = await cheerpjRunMain("WebLauncher","/app/greenfoot-web/poc/Planet_test.jar");
-
-status.textContent = "Test beendet. Exit-Code: " + exitCode;
-
+      const jarPath = "/app" + repositoryRoot + "poc/" + jarFileName;
 
       status.textContent =
-        "Das Java-Programm wurde beendet. Exit-Code: " + exitCode;
+        "CheerpJ ist bereit. Starte " + mainClassName + " aus " + jarPath + " …";
+
+      const exitCode = await cheerpjRunMain(
+        mainClassName,
+        jarPath
+      );
+
+      status.textContent =
+        "WebLauncher wurde beendet. Exit-Code: " + exitCode;
     } catch (error) {
-      console.error("Fehler beim Starten des Szenarios:", error);
+      console.error("Fehler beim Starten von WebLauncher:", error);
+
       status.textContent =
         "Fehler beim Starten: " +
         (error && error.message ? error.message : String(error));
