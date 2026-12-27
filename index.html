@@ -155,7 +155,7 @@ public class Turtle extends Actor
         last = match.index + match[0].length;
       }
       out += escapeHtml(text.slice(last));
-      return out + "\\n";
+      return out + "\n";
     }
     function updateEditor() { paint.innerHTML = highlight(editor.value); }
     editor.value = localStorage.getItem("greenfoot-code") || example;
