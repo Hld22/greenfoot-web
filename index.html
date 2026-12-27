@@ -1,1 +1,224 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenfoot Web – Prototyp</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #101820;
+      color: #e8eef2;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header {
+      height: 58px; display: flex; align-items: center; gap: 18px;
+      padding: 0 20px; background: #192630; border-bottom: 1px solid #34434d;
+    }
+    header strong { color: #8ee28b; font-size: 18px; }
+    header span { color: #aebbc4; font-size: 14px; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 12px 18px; background: #17232c; border-bottom: 1px solid #34434d;
+    }
+    button {
+      border: 1px solid #52616b; border-radius: 6px; padding: 8px 13px;
+      color: #eef4f6; background: #293943; cursor: pointer; font-weight: 600;
+    }
+    button:hover { background: #3a4d58; }
+    button.primary { color: #102014; background: #8ee28b; border-color: #8ee28b; }
+    button.primary:hover { background: #a7f0a3; }
+    #status { margin-left: auto; color: #aebbc4; font-size: 13px; }
+    main {
+      display: grid; grid-template-columns: minmax(360px, 1fr) minmax(320px, .9fr);
+      gap: 14px; padding: 14px; max-width: 1500px; margin: auto;
+    }
+    .panel {
+      min-width: 0; overflow: hidden; border: 1px solid #34434d;
+      border-radius: 9px; background: #17232c;
+    }
+    .panel-title {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; border-bottom: 1px solid #34434d; font-weight: 700;
+    }
+    .muted { color: #9eafb9; font-size: 12px; font-weight: 400; }
+    .editor {
+      position: relative; height: min(68vh, 650px); min-height: 380px;
+      background: #101820; overflow: hidden;
+    }
+    #paint, #code {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      margin: 0; padding: 18px; border: 0; white-space: pre;
+      tab-size: 4; overflow: auto; font: 14px/1.6 Consolas, "Courier New", monospace;
+    }
+    #paint { pointer-events: none; color: #d7e1e7; }
+    #code { resize: none; outline: none; background: transparent; color: transparent;
+      caret-color: #fff; -webkit-text-fill-color: transparent; }
+    #code::selection { background: #567b9a88; }
+    .kw { color: #c792ea; } .type { color: #82aaff; }
+    .str { color: #c3e88d; } .comment { color: #718b78; font-style: italic; }
+    .num { color: #f78c6c; }
+    .world-wrap { padding: 15px; }
+    canvas {
+      display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 6px;
+      background: #d8e8bd; image-rendering: pixelated;
+    }
+    .help { padding: 0 15px 16px; color: #aebbc4; font-size: 13px; line-height: 1.5; }
+    .bottom {
+      margin: 0 14px 20px; padding: 12px 14px; border: 1px solid #34434d;
+      border-radius: 8px; color: #adbbc4; background: #17232c; font-size: 13px;
+    }
+    @media (max-width: 850px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Greenfoot Web</strong>
+    <span>Browser-Prototyp</span>
+  </header>
+
+  <div class="toolbar">
+    <button class="primary" id="run">▶ Start</button>
+    <button id="act">⏭ Act</button>
+    <button id="stop">■ Stop</button>
+    <button id="save">Speichern</button>
+    <button id="reset">Beispiel zurücksetzen</button>
+    <span id="status">Bereit</span>
+  </div>
+
+  <main>
+    <section class="panel">
+      <div class="panel-title">
+        <span>🐢 Turtle.java</span><span class="muted">Java-Editor-Prototyp</span>
+      </div>
+      <div class="editor">
+        <pre id="paint" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" wrap="off"
+          aria-label="Java-Code bearbeiten"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <span>🌿 World</span><span class="muted" id="step">Schritt 0</span>
+      </div>
+      <div class="world-wrap"><canvas id="world" width="640" height="480"></canvas></div>
+      <div class="help">
+        Drücke <b>Act</b>, um die Figur einen Schritt zu bewegen. Mit <b>Start</b>
+        läuft die Demo automatisch. In diesem ersten Prototyp ist die Welt eine
+        Browser-Demo; Java-Code wird noch nicht ausgeführt.
+      </div>
+    </section>
+  </main>
+
+  <div class="bottom">
+    Projektstand wird zunächst in diesem Browser gespeichert. Bestehende Greenfoot-
+    Szenarien zu importieren und echten Java-Code auszuführen, bauen wir als nächste
+    Entwicklungsstufen – diese Funktionen sind in diesem Prototyp noch nicht enthalten.
+  </div>
+
+  <script>
+    const example = `import greenfoot.*;
+
+public class Turtle extends Actor
+{
+    public void act()
+    {
+        move(3);
+        if (isAtEdge()) {
+            turn(17);
+        }
+    }
+}`;
+    const editor = document.getElementById("code");
+    const paint = document.getElementById("paint");
+    const canvas = document.getElementById("world");
+    const ctx = canvas.getContext("2d");
+    const status = document.getElementById("status");
+    let x = 320, y = 240, angle = -Math.PI / 2, steps = 0, timer = null;
+
+    function escapeHtml(text) {
+      return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+    function highlight(text) {
+      const tokens = /(\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/)|("(?:\\\\.|[^"\\\\])*")|\\b(public|private|protected|class|extends|void|if|else|new|return|import)\\b|\\b(Actor|World|Turtle)\\b|\\b\\d+\\b/g;
+      let out = "", last = 0, match;
+      while ((match = tokens.exec(text))) {
+        out += escapeHtml(text.slice(last, match.index));
+        const token = escapeHtml(match[0]);
+        const cls = match[1] ? "comment" : match[2] ? "str" :
+          match[3] ? "kw" : match[4] ? "type" : "num";
+        out += `<span class="${cls}">${token}</span>`;
+        last = match.index + match[0].length;
+      }
+      out += escapeHtml(text.slice(last));
+      return out + "\\n";
+    }
+    function updateEditor() { paint.innerHTML = highlight(editor.value); }
+    editor.value = localStorage.getItem("greenfoot-code") || example;
+    updateEditor();
+    editor.addEventListener("input", updateEditor);
+    editor.addEventListener("scroll", () => {
+      paint.scrollTop = editor.scrollTop;
+      paint.scrollLeft = editor.scrollLeft;
+    });
+
+    function draw() {
+      ctx.fillStyle = "#d8e8bd";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#bfd49d";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= canvas.width; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvas.height); ctx.stroke();
+      }
+      for (let gy = 0; gy <= canvas.height; gy += 40) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(canvas.width, gy); ctx.stroke();
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = "#42a84a";
+      ctx.beginPath();
+      ctx.moveTo(19, 0); ctx.lineTo(-13, -12); ctx.lineTo(-9, 0); ctx.lineTo(-13, 12);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#183d20";
+      ctx.beginPath(); ctx.arc(7, -4, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      document.getElementById("step").textContent = `Schritt ${steps}`;
+    }
+    function act() {
+      x += Math.cos(angle) * 12;
+      y += Math.sin(angle) * 12;
+      if (x < 20 || x > 620 || y < 20 || y > 460) {
+        angle += Math.PI * 0.72;
+        x = Math.max(20, Math.min(620, x));
+        y = Math.max(20, Math.min(460, y));
+      }
+      steps++;
+      draw();
+    }
+    document.getElementById("act").onclick = act;
+    document.getElementById("run").onclick = () => {
+      if (!timer) { timer = setInterval(act, 250); status.textContent = "Demo läuft"; }
+    };
+    document.getElementById("stop").onclick = () => {
+      clearInterval(timer); timer = null; status.textContent = "Angehalten";
+    };
+    document.getElementById("save").onclick = () => {
+      localStorage.setItem("greenfoot-code", editor.value);
+      status.textContent = "Im Browser gespeichert";
+    };
+    document.getElementById("reset").onclick = () => {
+      editor.value = example; updateEditor();
+      localStorage.removeItem("greenfoot-code");
+      x = 320; y = 240; angle = -Math.PI / 2; steps = 0; draw();
+      status.textContent = "Beispiel geladen";
+    };
+    draw();
+  </script>
+</body>
+</html>
 
