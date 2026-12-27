@@ -74,10 +74,7 @@
     const status = document.getElementById("status");
     const display = document.getElementById("display");
 
-    // Muss exakt dem Namen deiner hochgeladenen Test-JAR entsprechen.
     const jarFileName = "Planet_test.jar";
-
-    // WebLauncher muss im Standardpaket liegen.
     const mainClassName = "WebLauncher";
 
     try {
@@ -90,12 +87,16 @@
 
       cheerpjCreateDisplay(-1, -1, display);
 
-      // Ermittelt automatisch den Pfad der GitHub-Pages-Projektseite.
-      const repositoryRoot = new URL("../", window.location.href).pathname;
-      const jarPath = "/app" + repositoryRoot + "poc/" + jarFileName;
+      // Ermittelt Planet_test.jar relativ zur aktuellen /poc/-Seite.
+      const jarUrl = new URL("./" + jarFileName, window.location.href);
+      const jarPath = "/app" + jarUrl.pathname;
 
       status.textContent =
-        "CheerpJ ist bereit. Starte " + mainClassName + " aus " + jarPath + " …";
+        "CheerpJ ist bereit. Starte " +
+        mainClassName +
+        " aus " +
+        jarPath +
+        " …";
 
       const exitCode = await cheerpjRunMain(
         mainClassName,
