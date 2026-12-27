@@ -91,7 +91,10 @@
 
       status.textContent = "CheerpJ ist bereit. Starte " + jarPath + " …";
 
-      const exitCode = await cheerpjRunJar(jarPath);
+      const exitCode = await cheerpjRunMain("WebLauncher","/app/greenfoot-web/poc/Planet_test.jar");
+
+status.textContent = "Test beendet. Exit-Code: " + exitCode;
+
 
       status.textContent =
         "Das Java-Programm wurde beendet. Exit-Code: " + exitCode;
