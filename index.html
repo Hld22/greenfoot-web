@@ -144,7 +144,7 @@ public class Turtle extends Actor
         .replaceAll(">", "&gt;");
     }
     function highlight(text) {
-      const tokens = /(\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/)|("(?:\\\\.|[^"\\\\])*")|\\b(public|private|protected|class|extends|void|if|else|new|return|import)\\b|\\b(Actor|World|Turtle)\\b|\\b\\d+\\b/g;
+     const tokens = /(\/\/.*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*")|\b(public|private|protected|class|extends|void|if|else|new|return|import)\b|\b(Actor|World|Turtle)\b|\b\d+\b/g;
       let out = "", last = 0, match;
       while ((match = tokens.exec(text))) {
         out += escapeHtml(text.slice(last, match.index));
