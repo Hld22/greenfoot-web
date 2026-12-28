@@ -42,10 +42,16 @@
     .panel-title{padding:12px 14px;background:#22313d}
     .files{padding:9px;line-height:1.55}
     .tree-item{padding:5px 8px}
-    .tree-group{margin:8px 0 3px;padding:5px 8px;color:#91a5b4;font-size:10px;font-weight:750;letter-spacing:.08em}
-    .resource-list{margin:8px 5px 4px;padding:7px;border:1px solid #354653;border-radius:7px;background:#17212a}
-    .resource-list summary{cursor:pointer;color:#bdcbd5;font-size:12px;font-weight:650;padding:3px}
-    .resource-list .tree-item{margin-top:3px}
+    .tree-section{margin:5px 0;border:1px solid #344653;border-radius:7px;background:#17212a;overflow:hidden}
+    .tree-section>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:8px 9px;color:#d4dee5;font-size:12px;font-weight:650}
+    .tree-section>summary::-webkit-details-marker{display:none}
+    .tree-section>summary::before{content:'▸';color:#91a5b4;transition:transform .12s}
+    .tree-section[open]>summary::before{transform:rotate(90deg)}
+    .tree-count{margin-left:auto;color:#91a5b4;font-size:11px;font-weight:500}
+    .tree-children{padding:2px 5px 6px 12px}
+    .tree-item{font-size:12px;padding:5px 7px}
+    .tree-item .tree-path{display:block;color:#8195a3;font-size:10px;line-height:1.3;padding-left:19px}
+    .tree-empty{padding:7px 9px;color:#8195a3;font-size:11px}
     .editor-note{margin:9px;padding:8px 10px}
     .world-frame{min-height:520px}
     footer{padding:8px 16px}
@@ -146,13 +152,13 @@
     if(normalized.startsWith('/')||/^[a-zA-Z]:/.test(normalized))return false;
     return !normalized.split('/').some(part=>part==='..');
   }
-  function addTreeButton(label,path,isFolder=false) {
+  function addTreeButton(label,path,isFolder=false,parent=fileTree) {
     const button=document.createElement('button');
     button.type='button';button.className='tree-item'+(isFolder?' folder':'')+(path===selectedPath?' active':'');
     button.textContent=(isFolder?'▸ ':'')+label;
     button.title=path;
     if(!isFolder)button.addEventListener('click',()=>showSource(path));
-    fileTree.appendChild(button);
+    parent.appendChild(button);
   }
   function saveCurrentFile() {
     if(!selectedPath)return;
@@ -236,25 +242,55 @@
     const paths=[...importedFiles.keys()].sort((a,b)=>a.localeCompare(b,'de'));
     const javaPaths=paths.filter(path=>path.toLowerCase().endsWith('.java'));
     const visibleOther=paths.filter(path=>!path.toLowerCase().endsWith('.java')&&!isInternalProjectFile(path));
-    const classes=[];
+    const groups={actors:[],worlds:[],otherJava:[]};
+
     for(const path of javaPaths){
-      const file=importedFiles.get(path);file.types=detectJavaTypes(file.text||'');
-      file.types.forEach(type=>classes.push({path,...type}));
+      const file=importedFiles.get(path);
+      file.types=detectJavaTypes(file.text||'');
+      const actorTypes=file.types.filter(type=>type.kind==='Actor');
+      const worldTypes=file.types.filter(type=>type.kind==='World');
+      const displayTypes=actorTypes.length?actorTypes:worldTypes;
+      const label=displayTypes.length
+        ? displayTypes.map(type=>type.name).join(', ')
+        : (file.types.length?file.types.map(type=>type.name).join(', '):path.split('/').pop().replace(/\\.java$/i,''));
+      const entry={path,label,relative:path.slice(root.length)};
+      if(actorTypes.length)groups.actors.push(entry);
+      else if(worldTypes.length)groups.worlds.push(entry);
+      else groups.otherJava.push(entry);
     }
-    const actorWorld=classes.filter(type=>type.kind==='Actor'||type.kind==='World');
-    const heading=document.createElement('div');heading.className='tree-group';
-    heading.textContent='ACTORS UND WELTEN · '+actorWorld.length;fileTree.appendChild(heading);
-    actorWorld.forEach(type=>addTreeButton((type.kind==='Actor'?'🟢 ':'🌍 ')+type.name,type.path));
-    const javaHeader=document.createElement('div');javaHeader.className='tree-group';
-    javaHeader.textContent='JAVA-KLASSEN · '+javaPaths.length;fileTree.appendChild(javaHeader);
-    javaPaths.filter(path=>!actorWorld.some(type=>type.path===path)).forEach(path=>addTreeButton(path.slice(root.length),path));
-    const resources=document.createElement('details');resources.className='resource-list';
-    const summary=document.createElement('summary');
-    summary.textContent='Ressourcen und weitere Dateien · '+visibleOther.length;
-    resources.appendChild(summary);
-    visibleOther.slice(0,100).forEach(path=>addTreeButton(path.slice(root.length),path));
-    if(visibleOther.length>100){const note=document.createElement('div');note.className='empty';note.textContent=(visibleOther.length-100)+' weitere Dateien werden beim Export beibehalten.';resources.appendChild(note);}
-    fileTree.appendChild(resources);
+
+    function addSection(title,items,icon,open=false){
+      const section=document.createElement('details');
+      section.className='tree-section';
+      section.open=open;
+      const summary=document.createElement('summary');
+      const name=document.createElement('span');name.textContent=icon+' '+title;
+      const count=document.createElement('span');count.className='tree-count';count.textContent=String(items.length);
+      summary.append(name,count);section.appendChild(summary);
+      const children=document.createElement('div');children.className='tree-children';
+      if(!items.length){
+        const empty=document.createElement('div');empty.className='tree-empty';empty.textContent='Keine Dateien';children.appendChild(empty);
+      }else{
+        items.forEach(item=>{
+          addTreeButton(item.label,item.path,false,children);
+          const button=children.lastElementChild;
+          if(item.relative&&item.relative.includes('/')){
+            const sub=document.createElement('span');sub.className='tree-path';sub.textContent=item.relative.slice(0,item.relative.lastIndexOf('/'));
+            button.appendChild(sub);
+          }
+          button.title=item.path;
+        });
+      }
+      section.appendChild(children);fileTree.appendChild(section);
+    }
+
+    addSection('Actor-Klassen',groups.actors,'🟢',true);
+    addSection('World-Klassen',groups.worlds,'🌍',true);
+    addSection('Weitere Java-Klassen',groups.otherJava,'☕',false);
+
+    const resourceItems=visibleOther.map(path=>({path,label:path.slice(root.length)}));
+    addSection('Ressourcen und weitere Dateien',resourceItems,'📁',false);
+
     if(javaPaths.length)showSource(javaPaths[0]);
     else if(visibleOther.length)showSource(visibleOther[0]);
     else {sourceTitle.textContent='Keine Dateien';editorSet('');}
