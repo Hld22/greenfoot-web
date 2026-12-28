@@ -41,6 +41,14 @@ document.getElementById("run").addEventListener("click",async()=>{
   if(resourceButton)resourceButton.click();
   const preview=doc.getElementById("sourceView").value;
   report("Binärdatei gespeichert",preview.includes("Dateigröße: 12 Bytes"),preview.replace(/\n/g," | "));
+  if(actorFile)actorFile.click();
+  const editable=doc.getElementById("sourceView");
+  editable.value+="\\n// Browser-Test: Änderung gespeichert";
+  editable.dispatchEvent(new win.Event("input",{bubbles:true}));
+  doc.getElementById("saveFile").click();
+  if(resourceButton)resourceButton.click();
+  if(actorFile)actorFile.click();
+  report("Java-Datei bearbeitet und gespeichert",editable.value.includes("// Browser-Test: Änderung gespeichert"));
   report("Datei außerhalb Szenario-Wurzel ignoriert",!tree.includes("outside/ignored.txt"));
  }catch(error){const li=document.createElement("li");li.className="fail";li.textContent="TESTABBRUCH: "+error.message;results.appendChild(li);}
 });
