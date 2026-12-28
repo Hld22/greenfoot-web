@@ -50,6 +50,14 @@
   document.getElementById('pause').addEventListener('click',()=>sendCommand(2,'Pause'));
   document.getElementById('act').addEventListener('click',()=>sendCommand(3,'Act'));
   document.getElementById('reset').addEventListener('click',()=>sendCommand(4,'Reset'));
+  window.addEventListener('message',event=>{
+    if(event.origin!==location.origin||event.source!==window.parent)return;
+    if(event.data?.type!=='greenfoot-command')return;
+    const command=event.data.command;
+    if(command==='launch'){button.click();return;}
+    const commands={start:[1,'Start'],pause:[2,'Pause'],act:[3,'Act'],reset:[4,'Reset']};
+    if(commands[command])sendCommand(...commands[command]);
+  });
   async function Java_PlanetBrowserBootstrap_pollCommand(_lib){
     return commandQueue.length ? commandQueue.shift() : 0;
   }
@@ -59,7 +67,9 @@
     if(value.includes('Planet-Welt bereit')){
       runtimeReady=true;
       controls.forEach(control=>control.disabled=false);
+      window.parent.postMessage({type:'greenfoot-ready'},location.origin);
     }
+    window.parent.postMessage({type:'greenfoot-status',message:value},location.origin);
     console.log('[Planet][Java]',value);
   }
   async function Java_PlanetBrowserBootstrap_publishFrame(_lib,pngBase64){
