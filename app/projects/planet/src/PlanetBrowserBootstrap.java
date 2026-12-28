@@ -70,9 +70,16 @@ public final class PlanetBrowserBootstrap {
                         publishStatus("Simulation pausiert.");
                         break;
                     case ACT_ONCE:
+                        // Greenfoot clears runOnce while transitioning from running
+                        // to paused. Wait until its simulation thread has completed
+                        // that transition before requesting the single step.
                         simulation.setPaused(true);
-                        simulation.runOnce();
-                        publishStatus("Ein Simulationsschritt ausgeführt.");
+                        if (waitUntilPaused(simulation, 3000L)) {
+                            simulation.runOnce();
+                            publishStatus("Einzelschritt angefordert.");
+                        } else {
+                            publishStatus("Act fehlgeschlagen: Simulation konnte nicht sicher pausieren.");
+                        }
                         break;
                     case RESET:
                         simulation.setPaused(true);
@@ -98,6 +105,22 @@ public final class PlanetBrowserBootstrap {
                 error.printStackTrace();
             }
         }
+    }
+
+    /**
+     * In Greenfoot, WAITING is the state reached inside simulationWait() once
+     * the current act-round has finished and the paused simulation is idle.
+     */
+    private static boolean waitUntilPaused(Simulation simulation, long timeoutMillis)
+        throws InterruptedException {
+        long deadline = System.nanoTime() + timeoutMillis * 1_000_000L;
+        while (System.nanoTime() < deadline) {
+            if (simulation.getState() == Thread.State.WAITING) {
+                return true;
+            }
+            Thread.sleep(5L);
+        }
+        return simulation.getState() == Thread.State.WAITING;
     }
 
     private static final class BrowserWorldDelegate implements WorldHandlerDelegate {
