@@ -6,6 +6,11 @@ on:
     paths:
       - "app/projects/planet/src/PlanetBrowserBootstrap.java"
       - ".github/workflows/build-planet-bootstrap.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/projects/planet/src/PlanetBrowserBootstrap.java"
+      - ".github/workflows/build-planet-bootstrap.yml"
 
 permissions:
   contents: write
@@ -25,6 +30,7 @@ jobs:
           javac --release 11 -cp poc/Planet_test.jar -d build/planet-bootstrap app/projects/planet/src/PlanetBrowserBootstrap.java
           jar --create --file app/projects/planet/planet-browser-bootstrap.jar -C build/planet-bootstrap .
       - name: Commit generated bootstrap JAR
+        if: github.event_name == 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
