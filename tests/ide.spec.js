@@ -90,8 +90,8 @@ test('saves as ZIP', async ({ ide }) => {
   const download = ide.page.waitForEvent('download');
   await ide.page.click('#export');
   const archive = await JSZip.loadAsync(fs.readFileSync(await (await download).path()));
-  expect(await archive.file('Test/Welt.java').async('string')).toBe(world('// Größe'));
-  expect([...await archive.file('Test/images/x.bin').async('uint8array')]).toEqual([0, 255, 1]);
+  expect(await archive.file(/Welt\.java$/)[0].async('string')).toBe(world('// Größe'));
+  expect([...await archive.file(/x\.bin$/)[0].async('uint8array')]).toEqual([0, 255, 1]);
 });
 
 test('keeps the project over a reload', async ({ ide }) => {

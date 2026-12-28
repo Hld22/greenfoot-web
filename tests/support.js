@@ -41,6 +41,7 @@ class Ide {
   constructor(page) {
     this.page = page;
     this.crashes = [];
+    this.loads = 0;
     page.on('pageerror', error => this.crashes.push(error.message));
     this.status = page.locator('#status');
     this.output = page.locator('#output');
@@ -65,7 +66,9 @@ class Ide {
 
   /** Opens a project; the world has to come up unless another status is expected. */
   async load(files, status = 'Bereit.') {
-    await this.chooseZip(await zip({ 'project.greenfoot': 'version=3.0.0\nproject.charset=UTF-8\nsimulation.speed=60\n', ...files }));
+    const name = `Test${++this.loads}`;
+    await this.chooseZip(await zip({ 'project.greenfoot': 'version=3.0.0\nproject.charset=UTF-8\nsimulation.speed=60\n', ...files }, name));
+    await expect(this.page.locator('#projectName')).toHaveText(name);
     await expect(this.status).toHaveText(status, { timeout: 35_000 });
   }
 

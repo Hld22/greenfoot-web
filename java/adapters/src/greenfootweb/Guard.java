@@ -108,6 +108,8 @@ public final class Guard {
 
     static synchronized void forgetClasses() { classNames.clear(); }
 
+    static synchronized boolean knows(String className) { return classNames.contains(className); }
+
     /** Name of the class whose code ran last. */
     static synchronized String currentClass() {
         int index = line >>> 16;

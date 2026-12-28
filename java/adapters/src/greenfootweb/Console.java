@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -64,7 +65,13 @@ final class Console extends OutputStream {
 
         ErrorStream(OutputStream out) throws java.io.UnsupportedEncodingException { super(out, true, "UTF-8"); }
 
-        @Override public void println(Object value) { println(String.valueOf(value)); }
+        @Override public void println(Object value) {
+            println(String.valueOf(value));
+            // In Safari the project's calls are missing after a division by zero, but the guard knows the line.
+            if (value instanceof ArithmeticException && Arrays.stream(((Throwable) value).getStackTrace()).noneMatch(f -> Guard.knows(f.getClassName()))) {
+                println("\tat " + Guard.currentClass() + "(" + Guard.currentPosition() + ")");
+            }
+        }
 
         @Override public synchronized void println(String value) {
             String line = String.valueOf(value);

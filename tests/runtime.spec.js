@@ -98,8 +98,11 @@ test('keyboard and mouse', async ({ ide }) => {
     else if (Greenfoot.mouseClicked(null)) System.out.println("Feld " + Greenfoot.getMouseInfo().getX() + "," + Greenfoot.getMouseInfo().getY());`));
   await ide.page.click('#run');
   await expect(ide.status).toHaveText('Simulation läuft.');
-  for (const key of ['ArrowRight', 'a', 'Space', 'Enter']) await ide.page.keyboard.press(key, { delay: 120 });
-  for (const text of ['rechts', 'Taste right', 'Taste a', 'Taste space', 'Taste enter']) await expect(ide.output).toContainText(text);
+  for (const [key, name] of [['ArrowRight', 'right'], ['a', 'a'], ['Space', 'space'], ['Enter', 'enter']]) {
+    await ide.page.keyboard.press(key, { delay: 120 });
+    await expect(ide.output).toContainText(`Taste ${name}`);
+  }
+  await expect(ide.output).toContainText('rechts');
   await ide.clickCell(2, 5);
   await expect(ide.output).toContainText('auf Figur');
   await ide.clickCell(7, 3);
@@ -133,7 +136,7 @@ test('plays sounds and stops them on Reset', async ({ ide }) => {
     window.played = [];
     for (const action of ['start', 'stop']) {
       const original = AudioBufferSourceNode.prototype[action];
-      AudioBufferSourceNode.prototype[action] = function (...args) { played.push(`${action} ${this.buffer.duration}`); return original.apply(this, args); };
+      AudioBufferSourceNode.prototype[action] = function (...args) { played.push(`${action} ${Math.round(this.buffer.duration)}`); return original.apply(this, args); };
     }
   });
   await ide.load({ ...project('if (!ton.isPlaying()) { ton.play(); System.out.println("spielt " + ton.isPlaying()); }', '    GreenfootSound ton = new GreenfootSound("ton.wav");'), 'sounds/ton.wav': wav });

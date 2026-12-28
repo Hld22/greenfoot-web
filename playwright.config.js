@@ -14,5 +14,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },
     { name: 'firefox', use: devices['Desktop Firefox'], testMatch: /(runtime|ide)\.spec\.js/ },
+    // The engine of Safari, as on iPads.
+    { name: 'webkit', use: devices['Desktop Safari'], testMatch: /(runtime|ide)\.spec\.js/ },
   ],
 });

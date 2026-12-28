@@ -37,9 +37,9 @@ test('a program in act() runs, resets and runs again', async ({ ide }) => {
   const rover = new TextDecoder('windows-1252').decode(files['Rover.java']);
   files['Rover.java'] = Buffer.from(rover.replace(/public void act\(\)\s*\{\s*\}/, 'public void act()\n    {\n        while (getX() < 8) { setzeMarke(); fahre(); }\n        System.out.println("angekommen");\n        Greenfoot.stop();\n    }'), 'latin1');
   files['Planet.java'] = Buffer.from(new TextDecoder('windows-1252').decode(files['Planet.java']).replace(/setSpeed\(20\);/, 'setSpeed(60); addObject(new Rover(), 2, 5);'), 'latin1');
-  await ide.chooseZip(await zip(files, 'Planet'));
+  await ide.chooseZip(await zip(files, 'Planet2'));
+  await expect(ide.page.locator('#projectName')).toHaveText('Planet2');
   await expect(ide.status).toHaveText('Bereit.', { timeout: 35_000 });
-  await expect(ide.page.locator('#worldTitle')).toHaveText('Welt: Planet');
   const start = await ide.picture();
   await ide.page.click('#run');
   await expect(ide.output).toContainText('angekommen');

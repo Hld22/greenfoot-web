@@ -630,6 +630,7 @@ async function openProject(next) {
   $('worldSelect').replaceChildren();
   $('worldSelect').hidden = true;
   $('speed').value = project.property('simulation.speed') || 50;
+  status('Projekt wird geöffnet …', 'busy');
   deselect();
   const classes = project.classes;
   const first = classes.find(c => c.parent === 'Actor' && /\bvoid\s+act\b/.test(maskJava(project.text(c.path)))) || classes[0];
