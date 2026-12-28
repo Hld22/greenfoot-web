@@ -2,8 +2,8 @@
  * Greenfoot Web bootstrap for the Planet standalone scenario.
  *
  * Greenfoot is distributed under GPL-2.0 with the Classpath Exception.
- * This launcher initializes the same core services used by the standalone
- * Greenfoot viewer, while replacing its JavaFX renderer with a browser canvas.
+ * This launcher initializes the Greenfoot core while replacing its JavaFX
+ * renderer with a browser canvas.
  */
 import greenfoot.Actor;
 import greenfoot.World;
@@ -22,8 +22,6 @@ import java.util.Base64;
 import javax.imageio.ImageIO;
 
 public final class PlanetBrowserBootstrap {
-    private static final WorldRenderer RENDERER = new WorldRenderer();
-
     private PlanetBrowserBootstrap() {
     }
 
@@ -31,18 +29,26 @@ public final class PlanetBrowserBootstrap {
     public static native void publishStatus(String message);
 
     public static void main(String[] args) throws Exception {
+        publishStatus("Java-Bootstrap erreicht: main() gestartet.");
+        System.out.println("[Planet] Bootstrap main() gestartet.");
+
+        publishStatus("Initialisiere Greenfoot-Dienstprogramme…");
         GreenfootUtil.initialise(new GreenfootUtilDelegateStandAlone());
+
+        publishStatus("Initialisiere Actor-Delegate und Projekteigenschaften…");
         ActorDelegateStandAlone.setupAsActorDelegate();
         ActorDelegateStandAlone.initProperties(new ExportedProjectProperties());
 
-        // Greenfoot worlds may call Greenfoot.setSpeed() in their constructors.
+        publishStatus("Initialisiere Greenfoot-Simulation…");
         Simulation.initialize();
         WorldHandler.initialise(new BrowserWorldDelegate());
         Simulation.getInstance().attachWorldHandler(WorldHandler.getInstance());
 
-        publishStatus("Greenfoot-Kerndienste initialisiert. Erzeuge Planet-Welt…");
+        publishStatus("Greenfoot-Kerndienste bereit. Starte Planet-Szenario…");
+        System.out.println("[Planet] Greenfoot-Kerndienste bereit.");
         WebLauncher.main(args);
 
+        publishStatus("Planet-Einstiegsmethode wurde beendet. Prüfe aktive Welt…");
         World world = WorldHandler.getInstance().getWorld();
         if (world != null) {
             render(world);
@@ -54,6 +60,7 @@ public final class PlanetBrowserBootstrap {
 
     private static final class BrowserWorldDelegate implements WorldHandlerDelegate {
         @Override public void setWorld(World oldWorld, World newWorld) {
+            publishStatus("Greenfoot-Welt gesetzt; rendere erste Ansicht…");
             if (newWorld != null) render(newWorld);
         }
         @Override public void instantiateNewWorld(String className, Runnable runIfError) {
@@ -79,7 +86,7 @@ public final class PlanetBrowserBootstrap {
             int height = world.getHeight() * world.getCellSize();
             if (width <= 0 || height <= 0) return;
             BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-            RENDERER.renderWorld(world, image);
+            new WorldRenderer().renderWorld(world, image);
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             if (ImageIO.write(image, "png", output)) {
                 publishFrame(Base64.getEncoder().encodeToString(output.toByteArray()));
