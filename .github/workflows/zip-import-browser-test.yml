@@ -2,7 +2,7 @@ name: Greenfoot ZIP import browser test
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/greenfoot-zip-import]
     paths:
       - "app/ide/**"
       - "tests/**"
