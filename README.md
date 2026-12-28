@@ -19,7 +19,7 @@ Greenfoot im Browser, ohne Installation: Projekte öffnen, Java schreiben, über
 
 - Beim ersten Start lädt CheerpJ die Java-Laufzeit aus dem Internet. Ohne Internet startet kein Programm.
 - Kein Stride, kein Mikrofon, kein MIDI, keine Greenfoot-Galerie (`UserInfo`).
-- Rekursion endet nach 3000 Aufrufen mit `StackOverflowError`, auf dem Desktop erst später.
+- Rekursion endet nach 2000 Aufrufen mit `StackOverflowError`, auf dem Desktop erst später.
 - Der Browser kann gespeicherte Projekte löschen, zum Beispiel beim Leeren der Websitedaten. Wichtige Projekte als ZIP speichern.
 
 ## Entwicklung

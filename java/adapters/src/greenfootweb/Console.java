@@ -66,7 +66,9 @@ final class Console extends OutputStream {
         ErrorStream(OutputStream out) throws java.io.UnsupportedEncodingException { super(out, true, "UTF-8"); }
 
         @Override public void println(Object value) {
-            println(String.valueOf(value));
+            // Very large methods can still fill the stack; CheerpJ calls that an arithmetic error.
+            boolean overflow = value instanceof ArithmeticException && ((Throwable) value).getStackTrace().length > 500;
+            println(overflow ? "java.lang.StackOverflowError: Eine Methode ruft sich endlos selbst auf." : String.valueOf(value));
             // In Safari the project's calls are missing after a division by zero, but the guard knows the line.
             if (value instanceof ArithmeticException && Arrays.stream(((Throwable) value).getStackTrace()).noneMatch(f -> Guard.knows(f.getClassName()))) {
                 println("\tat " + Guard.currentClass() + "(" + Guard.currentPosition() + ")");

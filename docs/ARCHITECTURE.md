@@ -29,7 +29,7 @@ In CheerpJ laufen alle Java-Threads im selben Browser-Thread. Eine Endlosschleif
 - **Atempause:** spätestens alle 15 ms kommt der Browser an die Reihe.
 - **Reset:** wirft im laufenden `act()` eine `ActInterruptedException`, die Greenfoot selbst kennt und still behandelt.
 - **Pause:** hält ein langes `act()` an Ort und Stelle an. Kurze laufen zu Ende.
-- **Rekursion:** endet nach 3000 Aufrufen, bevor der Browser-Stack voll ist.
+- **Rekursion:** endet nach 2000 Aufrufen, bevor der Browser-Stack voll ist.
 - **Zeilennummern:** CheerpJ liefert in Stacktraces keine, der Wächter merkt sich die aktuelle Zeile.
 - **`System.exit()`:** beendet nur die Simulation. Ohne Umleitung stürzt der Browser-Tab ab.
 

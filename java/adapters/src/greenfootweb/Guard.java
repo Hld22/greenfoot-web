@@ -41,10 +41,10 @@ public final class Guard {
     }
 
     /**
-     * Browsers run out of stack at 5000 to 8000 calls and CheerpJ then reports a
+     * Browsers run out of stack at 2600 to 8000 calls and CheerpJ then reports a
      * wrong exception or none at all, so the guard ends a recursion before that.
      */
-    private static final int MAX_DEPTH = 3000;
+    private static final int MAX_DEPTH = 2000;
     private static int depth;
 
     public static void enter() {
