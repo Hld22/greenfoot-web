@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenfoot Web – Arbeitsoberfläche</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e8edf2;background:#18212b;color-scheme:dark}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+    header{height:54px;display:flex;align-items:center;gap:18px;padding:0 16px;background:#24313d;border-bottom:1px solid #40505e}
+    header strong{font-size:17px}header .project{color:#bdc9d3;font-size:13px}
+    .toolbar{display:flex;align-items:center;gap:7px;padding:9px 14px;background:#202c37;border-bottom:1px solid #40505e}
+    button{font:inherit;color:#edf3f7;background:#344553;border:1px solid #5b6d7b;border-radius:5px;padding:6px 12px;cursor:pointer}
+    button.primary{background:#39764d;border-color:#57966b}button:disabled{opacity:.55;cursor:default}
+    .toolbar .hint{margin-left:auto;color:#aab8c3;font-size:12px}
+    main{display:grid;grid-template-columns:205px minmax(280px,1fr) minmax(340px,1.1fr);gap:1px;flex:1;min-height:0;background:#40505e}
+    section{background:#1b2630;min-width:0;display:flex;flex-direction:column}
+    .panel-title{padding:10px 12px;font-size:13px;font-weight:650;background:#263541;border-bottom:1px solid #40505e}
+    .files{padding:12px;font-size:13px;line-height:2}.folder{font-weight:650}.file{padding-left:17px;color:#c5d0d8}.file.active{color:#fff;background:#314554;border-radius:4px}
+    .editor-note{margin:12px;padding:10px;border:1px solid #566878;border-radius:6px;color:#c4d0d9;background:#243440;font-size:12px}
+    pre{margin:0;padding:16px;overflow:auto;line-height:1.65;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#dbe7ef;white-space:pre}
+    .kw{color:#c792ea}.type{color:#82aaff}.method{color:#addb67}.comment{color:#8296a5}
+    .world-frame{border:0;width:100%;height:100%;min-height:540px;background:#101820}
+    .world-panel{min-height:0}.world-wrap{flex:1;min-height:0}
+    footer{padding:7px 12px;background:#202c37;color:#aebbc5;font-size:11px;border-top:1px solid #40505e}
+    @media(max-width:850px){main{grid-template-columns:175px minmax(260px,1fr)}.world-panel{grid-column:1/-1;min-height:600px}.world-frame{min-height:600px}}
+    @media(max-width:560px){header{height:auto;min-height:52px;flex-wrap:wrap;padding:9px 12px}.toolbar{flex-wrap:wrap}.toolbar .hint{width:100%;margin:2px 0 0}main{display:flex;flex-direction:column}.files{padding:8px 12px}.editor-panel{min-height:340px}.world-panel{min-height:620px}.world-frame{min-height:620px}}
+  </style>
+</head>
+<body>
+  <header><strong>Greenfoot Web</strong><span class="project">Projekt: Planet · Arbeitsoberfläche (Prototyp)</span></header>
+  <nav class="toolbar" aria-label="Simulationssteuerung">
+    <button class="primary" disabled title="Die Steuerung befindet sich im eingebetteten Planet-Test">▶ Start</button>
+    <button disabled>Ⅱ Pause</button><button disabled>Act</button><button disabled>↻ Reset</button>
+    <span class="hint">Die aktive Simulation wird rechts im Greenfoot-Weltfenster gesteuert.</span>
+  </nav>
+  <main>
+    <section aria-label="Projektdateien">
+      <div class="panel-title">Szenario</div>
+      <div class="files"><div class="folder">▾ Planet</div><div class="file active">▸ Planet.java</div><div class="file">▸ Rover.java</div><div class="file">▸ Asteroid.java</div><div class="file">▸ project.greenfoot</div></div>
+      <div class="editor-note">Die Dateiliste zeigt zunächst die Zielstruktur. Projektimport und echte Dateiverwaltung folgen in einem späteren Schritt.</div>
+    </section>
+    <section class="editor-panel" aria-label="Java-Editor-Vorschau">
+      <div class="panel-title">Quelltext · Rover.java</div>
+      <div class="editor-note">Editor-Vorschau: Noch nicht mit dem Java-Projekt verbunden. Änderungen hier werden nicht kompiliert oder gespeichert.</div>
+      <pre><span class="kw">import</span> greenfoot.*;
+
+<span class="kw">public class</span> <span class="type">Rover</span> <span class="kw">extends</span> <span class="type">Actor</span>
+{
+    <span class="kw">public void</span> <span class="method">act</span>()
+    {
+        <span class="comment">// Hier läuft der Rover-Algorithmus</span>
+        move(1);
+
+        <span class="kw">if</span> (atWorldEdge())
+        {
+            turn(90);
+        }
+    }
+}</pre>
+    </section>
+    <section class="world-panel" aria-label="Greenfoot-Welt">
+      <div class="panel-title">Welt · Planet</div>
+      <div class="world-wrap"><iframe class="world-frame" src="../projects/planet/" title="Planet Greenfoot-Simulation"></iframe></div>
+    </section>
+  </main>
+  <footer>Oberflächen-Prototyp · Die Planet-Simulation bleibt der echte, separat laufende Greenfoot-Test. Editor und Dateiliste sind derzeit nur Layout-Vorschau.</footer>
+</body>
+</html>
