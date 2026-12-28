@@ -92,7 +92,7 @@ public final class PlanetBrowserBootstrap {
         byte[] buffer = new byte[8192];
         for (int i = 1; i < args.length; i += 2) {
             String source = args[i];
-            String relative = args[i + 1].replace('\\\\', '/');
+            String relative = args[i + 1].replace('\\', '/');
             if (source == null || !source.startsWith("/str/") ||
                 relative.startsWith("/") || relative.isEmpty()) {
                 throw new IllegalArgumentException("Ungültiger Projektdateipfad: " + relative);
