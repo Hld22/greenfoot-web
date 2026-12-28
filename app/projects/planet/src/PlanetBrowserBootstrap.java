@@ -22,45 +22,88 @@ import java.util.Base64;
 import javax.imageio.ImageIO;
 
 public final class PlanetBrowserBootstrap {
-    private PlanetBrowserBootstrap() {
-    }
+    private static final int START = 1, PAUSE = 2, ACT_ONCE = 3, RESET = 4;
+
+    private PlanetBrowserBootstrap() { }
 
     public static native void publishFrame(String pngBase64);
     public static native void publishStatus(String message);
+    public static native int pollCommand();
 
     public static void main(String[] args) throws Exception {
         publishStatus("Java-Bootstrap erreicht: main() gestartet.");
-        System.out.println("[Planet] Bootstrap main() gestartet.");
-
-        publishStatus("Initialisiere Greenfoot-Dienstprogramme…");
         GreenfootUtil.initialise(new GreenfootUtilDelegateStandAlone());
-
-        publishStatus("Initialisiere Actor-Delegate und Projekteigenschaften…");
         ActorDelegateStandAlone.setupAsActorDelegate();
         ActorDelegateStandAlone.initProperties(new ExportedProjectProperties());
 
-        publishStatus("Initialisiere Greenfoot-Simulation…");
         Simulation.initialize();
         WorldHandler.initialise(new BrowserWorldDelegate());
-        Simulation.getInstance().attachWorldHandler(WorldHandler.getInstance());
+        final WorldHandler handler = WorldHandler.getInstance();
+        final Simulation simulation = Simulation.getInstance();
+        simulation.attachWorldHandler(handler);
 
-        publishStatus("Greenfoot-Kerndienste bereit. Starte Planet-Szenario…");
-        System.out.println("[Planet] Greenfoot-Kerndienste bereit.");
+        Thread controls = new Thread(() -> controlLoop(simulation, handler), "PlanetBrowserControls");
+        controls.setDaemon(true);
+        controls.start();
+
+        publishStatus("Greenfoot bereit. Starte Planet-Szenario…");
         WebLauncher.main(args);
 
-        publishStatus("Planet-Einstiegsmethode wurde beendet. Prüfe aktive Welt…");
-        World world = WorldHandler.getInstance().getWorld();
+        World world = handler.getWorld();
         if (world != null) {
             render(world);
-            publishStatus("Planet-Welt wurde erzeugt.");
+            publishStatus("Planet-Welt bereit. Start, Pause, Act und Reset sind verfügbar.");
         } else {
             publishStatus("WebLauncher lief durch, hat aber keine aktive Greenfoot-Welt gesetzt.");
         }
     }
 
+    private static void controlLoop(Simulation simulation, WorldHandler handler) {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                int command = pollCommand();
+                switch (command) {
+                    case START:
+                        simulation.setPaused(false);
+                        publishStatus("Simulation läuft.");
+                        break;
+                    case PAUSE:
+                        simulation.setPaused(true);
+                        publishStatus("Simulation pausiert.");
+                        break;
+                    case ACT_ONCE:
+                        simulation.setPaused(true);
+                        simulation.runOnce();
+                        publishStatus("Ein Simulationsschritt ausgeführt.");
+                        break;
+                    case RESET:
+                        simulation.setPaused(true);
+                        World current = handler.getWorld();
+                        if (current == null) {
+                            publishStatus("Reset noch nicht möglich: Planet-Welt ist nicht bereit.");
+                        } else {
+                            World fresh = current.getClass().getDeclaredConstructor().newInstance();
+                            handler.setWorld(fresh, false);
+                            render(fresh);
+                            publishStatus("Planet-Welt zurückgesetzt. Simulation pausiert.");
+                        }
+                        break;
+                    default:
+                        break;
+                }
+                Thread.sleep(30L);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (Throwable error) {
+                publishStatus("Steuerungsfehler: " + error.getClass().getSimpleName()
+                    + ": " + String.valueOf(error.getMessage()));
+                error.printStackTrace();
+            }
+        }
+    }
+
     private static final class BrowserWorldDelegate implements WorldHandlerDelegate {
         @Override public void setWorld(World oldWorld, World newWorld) {
-            publishStatus("Greenfoot-Welt gesetzt; rendere erste Ansicht…");
             if (newWorld != null) render(newWorld);
         }
         @Override public void instantiateNewWorld(String className, Runnable runIfError) {
