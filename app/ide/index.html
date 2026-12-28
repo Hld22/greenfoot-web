@@ -197,7 +197,9 @@
     importedFiles=files;selectedPath='';
     const javaCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.java')).length;
     const resourceCount=files.size-javaCount;
-    projectName.textContent='Projekt: '+(root?root.replace(/\\/$/,''):file.name.replace(/\\.zip$/i,''));
+    const displayRoot=root.endsWith('/')?root.slice(0,-1):root;
+    const zipName=file.name.toLowerCase().endsWith('.zip')?file.name.slice(0,-4):file.name;
+    projectName.textContent='Projekt: '+(root?displayRoot:zipName);
     projectInfo.textContent='Importiert: '+files.size+' Dateien · '+javaCount+' Java-Dateien · '+resourceCount+' weitere Dateien. Ressourcenbytes bleiben lokal im Arbeitsspeicher; Java-Code wurde nicht kompiliert oder ausgeführt.';
     renderTree(root);
     setStatus('Projekt importiert: '+javaCount+' Java-Dateien, '+resourceCount+' weitere Dateien.','ok');
