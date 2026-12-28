@@ -105,6 +105,12 @@
     if(importedRunStarted){status.textContent='Eine Simulation läuft bereits. Bitte die Seite neu laden, bevor du ein anderes Projekt startest.';return;}
     const project=event.data;
     if(!Array.isArray(project.files)||!project.worldClass){status.textContent='Ungültige Projektdaten empfangen.';return;}
+    if(started){
+      const message='Die Planet-Demo läuft bereits. Bitte die Seite neu laden, bevor du ein importiertes Projekt startest.';
+      status.textContent=message;
+      window.parent.postMessage({type:'greenfoot-project-failed',message},location.origin);
+      return;
+    }
     importedRunStarted=true;button.disabled=true;
     try{
       status.textContent='CheerpJ wird für das importierte Projekt initialisiert…';
