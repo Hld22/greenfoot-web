@@ -147,7 +147,7 @@
       const sourcePaths=sourceFiles.map(file=>'/files/greenfoot-import/'+file.path);
       status.textContent='Kompiliere '+sourceFiles.length+' Java-Dateien mit javac im Browser…';
       window.parent.postMessage({type:'greenfoot-status',message:'Kompiliere '+sourceFiles.length+' Java-Dateien lokal im Browser…'},location.origin);
-      const compileArgs=['--release','11','-encoding','UTF-8','-proc:none','-d','/str/imported-project-classes','-classpath',compileClassPath,'-sourcepath','/files/greenfoot-import',...sourcePaths];
+      const compileArgs=['--release','11','-encoding','UTF-8','-proc:none','-d','/files/greenfoot-classes','-classpath',compileClassPath,'-sourcepath','/files/greenfoot-import',...sourcePaths];
       const compileExit=await cheerpjRunMain('com.sun.tools.javac.Main','',...compileArgs);
       if(compileExit!==0)throw new Error('Java-Kompilierung fehlgeschlagen (javac Exit-Code '+compileExit+'). Prüfe die Compiler-Ausgabe in der Browser-Konsole.');
       status.textContent='Kompilierung erfolgreich. Starte '+project.worldClass+'…';
