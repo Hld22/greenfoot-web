@@ -77,6 +77,19 @@ test('creates a class with a subclass and deletes a file', async ({ ide }) => {
   await expect(ide.page.locator('#classList')).not.toContainText('Hund');
 });
 
+test('highlights Java and suggests classes, methods and keywords', async ({ ide }) => {
+  await ide.load({ 'Welt.java': world(), 'Figur.java': figur('', '    public void huepfe() { }') });
+  await expect(ide.page.locator('.cm-line span', { hasText: /^class$/ })).toBeVisible();
+  await ide.setSource('Figur', '');
+  const suggestion = text => ide.page.locator('.cm-tooltip-autocomplete li', { hasText: text }).first();
+  for (const [typed, expected] of [['Wel', 'Welt'], ['isKeyD', 'Greenfoot.isKeyDown'], ['whi', 'while']]) {
+    await ide.page.keyboard.type(typed);
+    await expect(suggestion(expected)).toBeVisible();
+    await ide.page.keyboard.press('Escape');
+    await ide.page.keyboard.press('Enter');
+  }
+});
+
 test('switches between several worlds', async ({ ide }) => {
   await ide.load({ 'Welt.java': world(), 'Mond.java': world().replaceAll('Welt', 'Mond') });
   await ide.page.selectOption('#worldSelect', 'Welt');

@@ -132,6 +132,7 @@ const editor = createEditor($('code'), {
     scheduleSave();
   },
   onSave: () => compile(),
+  classNames: () => (project?.classes || []).map(c => c.name),
   methodNames: () => {
     const names = new Set();
     for (const c of project?.classes || []) {

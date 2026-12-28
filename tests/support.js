@@ -76,7 +76,8 @@ class Ide {
     await this.page.locator('#classList').getByText(name, { exact: true }).click();
     await this.page.locator('.cm-content').click();
     await this.page.keyboard.press('ControlOrMeta+a');
-    await this.page.keyboard.insertText(text);
+    if (text) await this.page.keyboard.insertText(text);
+    else await this.page.keyboard.press('Delete');
   }
 
   /** Clicks the middle of a cell of a 50 pixel grid. */

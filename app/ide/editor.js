@@ -5,6 +5,7 @@ import {
   autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completeAnyWord, search, searchKeymap, highlightSelectionMatches,
   setDiagnostics, lintGutter, java, oneDark, Compartment,
 } from '../vendor/vendor.js';
+import { RESERVED } from './java.js';
 
 const method = (label, type, info) => ({ label, detail: type, info, type: 'method', apply: label.replace(/\(.*\)/, '()') });
 const API = [
@@ -33,10 +34,14 @@ const API = [
   method('System.out.println(String text)', 'void', 'Schreibt in die Ausgabe.'),
 ];
 
+const KEYWORDS = [...RESERVED].map(label => ({ label, type: 'keyword', boost: -1 }));
+const TYPES = ['Actor', 'World', 'Greenfoot', 'GreenfootImage', 'GreenfootSound', 'MouseInfo', 'Color', 'Font', 'String', 'Math', 'List', 'ArrayList', 'System']
+  .map(label => ({ label, type: 'class' }));
+
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const look = () => dark.matches ? oneDark : syntaxHighlighting(defaultHighlightStyle);
 
-export function createEditor(parent, { onChange, onSave, methodNames }) {
+export function createEditor(parent, { onChange, onSave, methodNames, classNames }) {
   const theme = new Compartment();
   const writable = new Compartment();
   const states = new Map();
@@ -46,7 +51,8 @@ export function createEditor(parent, { onChange, onSave, methodNames }) {
     const word = context.matchBefore(/(?:Greenfoot|System\.out)\.\w*|\w+/);
     if (!word || word.from === word.to && !context.explicit) return null;
     const own = methodNames().map(name => ({ label: name + '()', type: 'method', detail: 'Projekt', boost: 1 }));
-    return { from: word.from, options: [...own, ...API], validFor: /^[\w.]*$/ };
+    const classes = classNames().map(label => ({ label, type: 'class', detail: 'Projekt', boost: 1 }));
+    return { from: word.from, options: [...own, ...classes, ...API, ...TYPES, ...KEYWORDS], validFor: /^[\w.]*$/ };
   };
 
   const extensions = [
