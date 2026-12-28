@@ -30,9 +30,10 @@
 <body>
   <header><strong>Greenfoot Web</strong><span class="project">Projekt: Planet · Arbeitsoberfläche (Prototyp)</span></header>
   <nav class="toolbar" aria-label="Simulationssteuerung">
-    <button class="primary" disabled title="Die Steuerung befindet sich im eingebetteten Planet-Test">▶ Start</button>
-    <button disabled>Ⅱ Pause</button><button disabled>Act</button><button disabled>↻ Reset</button>
-    <span class="hint">Die aktive Simulation wird rechts im Greenfoot-Weltfenster gesteuert.</span>
+    <button id="loadPlanet" class="primary">▶ Planet laden</button>
+    <button id="start" disabled>▶ Start</button>
+    <button id="pause" disabled>Ⅱ Pause</button><button id="act" disabled>Act</button><button id="reset" disabled>↻ Reset</button>
+    <span id="toolbarStatus" class="hint" role="status">Planet noch nicht gestartet.</span>
   </nav>
   <main>
     <section aria-label="Projektdateien">
@@ -64,6 +65,32 @@
       <div class="world-wrap"><iframe class="world-frame" src="../projects/planet/" title="Planet Greenfoot-Simulation"></iframe></div>
     </section>
   </main>
-  <footer>Oberflächen-Prototyp · Die Planet-Simulation bleibt der echte, separat laufende Greenfoot-Test. Editor und Dateiliste sind derzeit nur Layout-Vorschau.</footer>
+  <footer>Die Simulation wird rechts ausgeführt. Editor und Dateiliste sind derzeit noch Vorschau.</footer>
+<script>
+  const frame=document.querySelector('.world-frame');
+  const loadButton=document.getElementById('loadPlanet');
+  const status=document.getElementById('toolbarStatus');
+  const controls=['start','pause','act','reset'].map(id=>document.getElementById(id));
+  function send(command){
+    frame.contentWindow.postMessage({type:'greenfoot-command',command},location.origin);
+  }
+  loadButton.addEventListener('click',()=>{
+    send('launch');
+    loadButton.disabled=true;
+    status.textContent='Planet wird gestartet…';
+  });
+  controls.forEach(button=>button.addEventListener('click',()=>send(button.id)));
+  window.addEventListener('message',event=>{
+    if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
+    if(event.data?.type==='greenfoot-ready'){
+      controls.forEach(button=>button.disabled=false);
+      status.textContent='Simulation bereit.';
+      loadButton.disabled=true;
+    }else if(event.data?.type==='greenfoot-status'){
+      status.textContent=String(event.data.message);
+    }
+  });
+  frame.addEventListener('load',()=>{status.textContent='Bereit zum Laden des Planet-Szenarios.';});
+</script>
 </body>
 </html>
