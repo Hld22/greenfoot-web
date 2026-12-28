@@ -80,7 +80,7 @@
       status.textContent='Bildübertragung fehlgeschlagen: '+(error?.stack||error);
     }
   }
-  const artifactBase='https://cdn.jsdelivr.net/gh/Hld22/greenfoot-web@86d3150df14c8289df1b62634fd0b338f773ea90';
+  const artifactBase='https://raw.githubusercontent.com/Hld22/greenfoot-web/86d3150df14c8289df1b62634fd0b338f773ea90';
   async function loadJarIntoMemory(relativePath,memoryPath,label){
     const response=await fetch(artifactBase+relativePath,{cache:'force-cache'});
     if(!response.ok)throw new Error(label+' konnte nicht geladen werden (HTTP '+response.status+').');
