@@ -80,6 +80,15 @@
       status.textContent='Bildübertragung fehlgeschlagen: '+(error?.stack||error);
     }
   }
+  const artifactBase='https://cdn.jsdelivr.net/gh/Hld22/greenfoot-web@86d3150df14c8289df1b62634fd0b338f773ea90';
+  async function loadJarIntoMemory(relativePath,memoryPath,label){
+    const response=await fetch(artifactBase+relativePath,{cache:'force-cache'});
+    if(!response.ok)throw new Error(label+' konnte nicht geladen werden (HTTP '+response.status+').');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    if(bytes.length===0)throw new Error(label+' ist leer.');
+    cheerpOSAddStringFile(memoryPath,bytes);
+    console.log('[Planet] '+label+' in CheerpJ-Speicher geladen:',bytes.length,'Bytes');
+  }
   button.addEventListener('click',async()=>{
     if(started)return;
     started=true;button.disabled=true;
@@ -92,15 +101,15 @@
         Java_PlanetBrowserBootstrap_pollCommand
       }});
       console.log('[Planet] CheerpJ initialisiert; native Funktionen registriert');
-      status.textContent='CheerpJ bereit. Warte auf die registrierte Planet-Welt…';
-      const jarUrl=new URL('../../../poc/Planet_test.jar',window.location.href);
-      const jarPath='/app'+jarUrl.pathname;
-      const bootstrapUrl=new URL('./planet-browser-bootstrap.jar',window.location.href);
-      const bootstrapPath='/app'+bootstrapUrl.pathname;
-      const classPath=bootstrapPath+':'+jarPath;
-      status.textContent='CheerpJ bereit. Java-Bootstrap wird aufgerufen…';
-      console.log('[Planet] Bootstrap-JAR:',bootstrapPath);
-      console.log('[Planet] Szenario-JAR:',jarPath);
+      status.textContent='CheerpJ bereit. Lade Java-Dateien…';
+      await Promise.all([
+        loadJarIntoMemory('/app/projects/planet/planet-browser-bootstrap.jar','/str/planet-browser-bootstrap.jar','Bootstrap-JAR'),
+        loadJarIntoMemory('/poc/Planet_test.jar','/str/Planet_test.jar','Planet-Szenario-JAR')
+      ]);
+      const classPath='/str/planet-browser-bootstrap.jar:/str/Planet_test.jar';
+      status.textContent='Java-Dateien geladen. Starte Planet-Szenario…';
+      console.log('[Planet] Bootstrap-JAR: /str/planet-browser-bootstrap.jar');
+      console.log('[Planet] Szenario-JAR: /str/Planet_test.jar');
       console.log('[Planet] Rufe cheerpjRunMain auf; Classpath:',classPath);
       const exitCode=await cheerpjRunMain('PlanetBrowserBootstrap',classPath);
       runtimeReady=false;
