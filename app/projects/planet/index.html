@@ -125,7 +125,7 @@
         if(totalBytes>50*1024*1024)throw new Error('Projektdateien überschreiten 50 MB.');
         cheerpOSAddStringFile('/str/imported-project/'+file.path,bytes);
       }
-      if(!project.files.some(file=>file.path.toLowerCase().endsWith('.greenfoot')))throw new Error('project.greenfoot fehlt im importierten Projekt.');
+      if(!project.files.some(file=>file.path.split('/').pop().toLowerCase()==='project.greenfoot'))throw new Error('project.greenfoot fehlt im importierten Projekt.');
       status.textContent='Projektdateien geladen ('+project.files.length+' Dateien). Starte '+project.worldClass+'…';
       window.parent.postMessage({type:'greenfoot-status',message:'Java-Laufzeit startet '+project.worldClass+'…'},location.origin);
       const classPath='/str/planet-browser-bootstrap.jar:/str/imported-project:/str/Planet_test.jar';
@@ -137,7 +137,7 @@
       status.textContent='Projektstart fehlgeschlagen: '+(error?.stack||error);
       runtimeReady=false;controls.forEach(control=>control.disabled=true);
       importedRunStarted=false;button.disabled=false;
-      window.parent.postMessage({type:'greenfoot-status',message:'Projektstart fehlgeschlagen: '+(error?.message||error)},location.origin);
+      window.parent.postMessage({type:'greenfoot-project-failed',message:'Projektstart fehlgeschlagen: '+(error?.message||error)},location.origin);
     }
   });
   button.addEventListener('click',async()=>{
