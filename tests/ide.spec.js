@@ -99,7 +99,7 @@ test('keeps the project over a reload', async ({ ide }) => {
   await ide.setSource('Welt', world('System.out.println("noch da");'));
   await expect(ide.page.locator('#saved')).toHaveText('Im Browser gespeichert');
   await ide.page.reload();
-  await expect(ide.output).toContainText('noch da', { timeout: 35_000 });
+  await expect(ide.output).toContainText('noch da', { timeout: 70_000 });
 });
 
 test('reports broken archives', async ({ ide }) => {
@@ -113,7 +113,7 @@ test('runs the example, also with on-screen keys on a tablet', async ({ ide }) =
   try {
     if (!await ide.page.locator('dialog').isVisible()) await ide.page.click('#open');
     await ide.page.getByText('Beispiel: Käfergarten').click();
-    await expect(ide.page.locator('#worldTitle')).toHaveText('Welt: Garten', { timeout: 35_000 });
+    await expect(ide.page.locator('#worldTitle')).toHaveText('Welt: Garten', { timeout: 70_000 });
     await ide.page.getByRole('tab', { name: 'Welt' }).click();
     await ide.page.click('#keys');
     await ide.page.click('#run');

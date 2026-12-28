@@ -17,7 +17,7 @@ function planet() {
 
 test('Rover drives, turns and answers questions', async ({ ide }) => {
   await ide.chooseZip(await zip(planet(), 'Planet'));
-  await expect(ide.page.locator('#worldTitle')).toHaveText('Welt: Planet', { timeout: 35_000 });
+  await expect(ide.page.locator('#worldTitle')).toHaveText('Welt: Planet', { timeout: 70_000 });
   await ide.create('Rover', 4, 4);
   await ide.callOn(4, 4, 'void fahre()');
   await expect(ide.output).toContainText('fahre()');
@@ -39,7 +39,7 @@ test('a program in act() runs, resets and runs again', async ({ ide }) => {
   files['Planet.java'] = Buffer.from(new TextDecoder('windows-1252').decode(files['Planet.java']).replace(/setSpeed\(20\);/, 'setSpeed(60); addObject(new Rover(), 2, 5);'), 'latin1');
   await ide.chooseZip(await zip(files, 'Planet2'));
   await expect(ide.page.locator('#projectName')).toHaveText('Planet2');
-  await expect(ide.status).toHaveText('Bereit.', { timeout: 35_000 });
+  await expect(ide.status).toHaveText('Bereit.', { timeout: 70_000 });
   const start = await ide.picture();
   await ide.page.click('#run');
   await expect(ide.output).toContainText('angekommen');

@@ -69,7 +69,7 @@ class Ide {
     const name = `Test${++this.loads}`;
     await this.chooseZip(await zip({ 'project.greenfoot': 'version=3.0.0\nproject.charset=UTF-8\nsimulation.speed=60\n', ...files }, name));
     await expect(this.page.locator('#projectName')).toHaveText(name);
-    await expect(this.status).toHaveText(status, { timeout: 35_000 });
+    await expect(this.status).toHaveText(status, { timeout: 70_000 });
   }
 
   async setSource(name, text) {
