@@ -22,3 +22,5 @@ Variante A bleibt das Ziel: den originalen Greenfoot-Kern so weit wie möglich w
 ## Lizenz
 
 Greenfoot-Quellcode und enthaltene Komponenten behalten ihre jeweiligen ursprünglichen Lizenz- und Copyright-Hinweise. Vor einer Verteilung sind die Lizenztexte und die Greenfoot GPL v2 + Classpath Exception zu beachten.
+
+Copyright by Hauke Held
