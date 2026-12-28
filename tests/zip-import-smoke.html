@@ -22,7 +22,7 @@ document.getElementById("run").addEventListener("click",async()=>{
   const world="package probe;\nimport greenfoot.World;\npublic class ProbeWorld extends World {\n public ProbeWorld(){ super(10,10,1); }\n}\n";
   zip.file(root+"ProbeActor.java",actor);zip.file(root+"ProbeWorld.java",world);
   zip.file(root+"images/pixel.png",new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]));
-  zip.file(root+"outside/ignored.txt","outside root");
+  zip.file("outside/ignored.txt","outside root");
   const blob=await zip.generateAsync({type:"blob"});
   await new Promise(resolve=>{if(ide.contentDocument?.readyState==="complete")resolve();else ide.addEventListener("load",resolve,{once:true});});
   const input=ide.contentDocument.getElementById("projectZip");
