@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenfoot Web – Original Actor Bridge</title>
+  <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,sans-serif}
+    body{max-width:980px;margin:1.5rem auto;padding:0 1rem;line-height:1.5;background:#111;color:#eee}
+    .panel{border:1px solid #555;border-radius:12px;padding:1rem;margin:1rem 0}
+    button{font:inherit;padding:.65rem 1rem;border-radius:8px;cursor:pointer}
+    button:disabled{opacity:.6;cursor:wait}
+    #status{white-space:pre-wrap;overflow-wrap:anywhere;min-height:3em}
+    canvas{display:block;width:100%;max-width:800px;height:auto;aspect-ratio:640/480;background:#202b35;border:1px solid #64748b;border-radius:8px}
+    .ok{color:#8fe3a1}.muted{opacity:.75}
+  </style>
+</head>
+<body>
+  <h1>Greenfoot Web – Original Actor Bridge</h1>
+  <p>Dieser Test verwendet einen echten <code>greenfoot.Actor</code> und eine echte <code>greenfoot.World</code> aus dem Probe-4-Kern. JavaScript zeichnet die von Greenfoot gemeldeten Koordinaten.</p>
+  <section class="panel">
+    <p><strong>Status</strong></p>
+    <div id="status">Bereit. Baue und veröffentliche zuerst greenfoot-web-runtime.jar.</div>
+    <p><button id="run">Original-Actor-Test starten</button></p>
+    <canvas id="world" width="640" height="480" aria-label="Greenfoot-Welt mit originalem Greenfoot Actor"></canvas>
+    <p class="muted">Welt: 20 × 15 Zellen, Zellgröße 32. Erwartete Bewegung: (5,5) → (6,5).</p>
+  </section>
+<script type="module">
+  const statusEl=document.getElementById('status');
+  const button=document.getElementById('run');
+  const canvas=document.getElementById('world');
+  const ctx=canvas.getContext('2d');
+  const cell=32;
+  const actors=new Map();
+
+  function draw(){
+    ctx.fillStyle='#202b35';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.strokeStyle='rgba(190,210,225,.18)';ctx.lineWidth=1;
+    for(let x=0;x<=canvas.width;x+=cell){ctx.beginPath();ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,canvas.height);ctx.stroke();}
+    for(let y=0;y<=canvas.height;y+=cell){ctx.beginPath();ctx.moveTo(0,y+.5);ctx.lineTo(canvas.width,y+.5);ctx.stroke();}
+    for(const actor of actors.values()){
+      const cx=actor.x*cell+cell/2,cy=actor.y*cell+cell/2;
+      ctx.save();ctx.shadowColor='#facc15';ctx.shadowBlur=18;ctx.fillStyle='#facc15';
+      ctx.beginPath();ctx.arc(cx,cy,14,0,Math.PI*2);ctx.fill();ctx.restore();
+      ctx.fillStyle='#111827';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(String(actor.frame),cx,cy);
+    }
+  }
+  function Java_variant_probe5_BrowserRenderer_renderActor(_lib,x,y,frame){
+    actors.set('greenfoot-actor',{x:Number(x),y:Number(y),frame:Number(frame)});
+    draw();
+    statusEl.textContent='Originaler Greenfoot-Actor: Zelle ('+x+', '+y+'), Act '+frame;
+  }
+  function Java_variant_probe5_BrowserRenderer_publishStatus(_lib,message){
+    statusEl.textContent=String(message);
+    statusEl.className='ok';
+  }
+  draw();
+
+  button.addEventListener('click',async()=>{
+    button.disabled=true;statusEl.className='';statusEl.textContent='CheerpJ 5.1 wird initialisiert (Java 11)…';
+    actors.clear();draw();
+    try{
+      await cheerpjInit({version:11,status:'default',natives:{
+        Java_variant_probe5_BrowserRenderer_renderActor,
+        Java_variant_probe5_BrowserRenderer_publishStatus
+      }});
+      statusEl.textContent='Java bereit. Starte originale Greenfoot-Simulation…';
+      const exitCode=await cheerpjRunMain(
+        'variant.probe5.GreenfootBridgeLauncher',
+        '/app/greenfoot-web/app/bridge/lib/greenfoot-web-runtime.jar'
+      );
+      statusEl.textContent+='\nJava-Prozess beendet. Exit-Code: '+exitCode;
+      if(exitCode!==0){statusEl.className='';statusEl.textContent+='\nFEHLER: Browser-Konsole prüfen.';}
+    }catch(error){statusEl.className='';statusEl.textContent='FEHLER: '+(error?.stack||error);console.error(error);}
+    finally{button.disabled=false;}
+  });
+</script>
+</body>
+</html>
