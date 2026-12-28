@@ -12,6 +12,8 @@
     #display{min-height:180px;overflow:auto;border:1px solid #52616b;border-radius:9px;background:#17191c;display:flex;align-items:flex-start;justify-content:center}
     #world{display:block;max-width:100%;height:auto;image-rendering:auto}
     button{font:inherit;padding:.65rem 1rem;border-radius:8px;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait}
+    .controls{display:flex;flex-wrap:wrap;gap:.55rem;margin:1rem 0}
     a{color:#93c5fd}.warning{color:#fbbf24}
   </style>
 </head>
@@ -20,6 +22,12 @@
   <p>Starttest für das vorhandene Planet-Testpaket. Greenfoot wird mit seiner echten Simulation initialisiert; die Welt wird über einen Browser-Canvas dargestellt.</p>
   <p class="warning"><strong>Hinweis:</strong> Dies ist weiterhin ein technischer Starttest, noch kein vollständiger Projektimport oder Editor.</p>
   <p><button id="launch">Planet-Test starten</button></p>
+  <div class="controls" aria-label="Greenfoot-Simulationssteuerung">
+    <button id="start" disabled>Start</button>
+    <button id="pause" disabled>Pause</button>
+    <button id="act" disabled>Act (ein Schritt)</button>
+    <button id="reset" disabled>Reset</button>
+  </div>
   <p id="status">Bereit. Klicke auf „Planet-Test starten“.</p>
   <div id="display"><canvas id="world" hidden></canvas></div>
   <p><a href="../">Zur Projektübersicht</a> · <a href="../../bridge/">Zur Actor-Bridge</a></p>
@@ -30,6 +38,21 @@
   const context=canvas.getContext('2d');
   const button=document.getElementById('launch');
   let started=false;
+  let runtimeReady=false;
+  const commandQueue=[];
+  const controls=['start','pause','act','reset'].map(id=>document.getElementById(id));
+  function sendCommand(command,label){
+    if(!runtimeReady){status.textContent='Greenfoot-Steuerung ist noch nicht bereit.';return;}
+    commandQueue.push(command);
+    console.log('[Planet] Steuerbefehl:',label);
+  }
+  document.getElementById('start').addEventListener('click',()=>sendCommand(1,'Start'));
+  document.getElementById('pause').addEventListener('click',()=>sendCommand(2,'Pause'));
+  document.getElementById('act').addEventListener('click',()=>sendCommand(3,'Act'));
+  document.getElementById('reset').addEventListener('click',()=>sendCommand(4,'Reset'));
+  async function Java_PlanetBrowserBootstrap_pollCommand(_lib){
+    return commandQueue.length ? commandQueue.shift() : 0;
+  }
   async function Java_PlanetBrowserBootstrap_publishStatus(_lib,message){
     const value=String(message);
     status.textContent=value;
@@ -61,8 +84,11 @@
       console.log('[Planet] Rufe cheerpjInit auf');
       await cheerpjInit({version:11,status:'default',natives:{
         Java_PlanetBrowserBootstrap_publishFrame,
-        Java_PlanetBrowserBootstrap_publishStatus
+        Java_PlanetBrowserBootstrap_publishStatus,
+        Java_PlanetBrowserBootstrap_pollCommand
       }});
+      runtimeReady=true;
+      controls.forEach(control=>control.disabled=false);
       console.log('[Planet] CheerpJ initialisiert; native Funktionen registriert');
       const jarUrl=new URL('../../../poc/Planet_test.jar',window.location.href);
       const jarPath='/app'+jarUrl.pathname;
@@ -74,11 +100,15 @@
       console.log('[Planet] Szenario-JAR:',jarPath);
       console.log('[Planet] Rufe cheerpjRunMain auf; Classpath:',classPath);
       const exitCode=await cheerpjRunMain('PlanetBrowserBootstrap',classPath);
+      runtimeReady=false;
+      controls.forEach(control=>control.disabled=true);
       status.textContent+='\nPlanetBrowserBootstrap beendet. Exit-Code: '+exitCode;
       console.log('[Planet] Bootstrap Exit-Code:',exitCode);
     }catch(error){
       console.error('[Planet] Startfehler:',error);
       status.textContent='Start fehlgeschlagen: '+(error?.stack||error);
+      runtimeReady=false;
+      controls.forEach(control=>control.disabled=true);
       button.disabled=false;started=false;
     }
   });
