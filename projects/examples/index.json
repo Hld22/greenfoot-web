@@ -1,0 +1,11 @@
+[
+  {
+    "id": "kaefergarten",
+    "name": "Käfergarten",
+    "description": "Ein Käfer sucht Blätter. Mit den Pfeiltasten steuern oder eigene Befehle schreiben.",
+    "files": [
+      "project.greenfoot", "README.txt", "Garten.java", "Kaefer.java", "Blatt.java", "Stein.java",
+      "images/rasen.png", "images/kaefer.png", "images/blatt.png", "images/stein.png", "sounds/knusper.wav"
+    ]
+  }
+]

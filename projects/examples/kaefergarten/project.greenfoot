@@ -1,0 +1,8 @@
+#Greenfoot project file
+class.Blatt.image=blatt.png
+class.Kaefer.image=kaefer.png
+class.Stein.image=stein.png
+project.charset=UTF-8
+simulation.speed=45
+version=3.0.0
+world.lastInstantiated=Garten
