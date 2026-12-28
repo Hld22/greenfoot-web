@@ -35,6 +35,7 @@ document.getElementById("run").addEventListener("click",async()=>{
   const actorFile=[...doc.querySelectorAll(".tree-item")].find(x=>x.title.endsWith("ProbeActor.java"));if(actorFile)actorFile.click();
   const source=doc.getElementById("sourceView").value;
   report("Java-Dateien trotz Syntaxfehler",source.includes("int value = ;"),"ProbeActor.java enthält absichtlich ungültigen Code");
+  report("Java-Syntaxhervorhebung aktiv",!!doc.querySelector(".CodeMirror .cm-keyword"),"Java-Schlüsselwörter werden farbig markiert");
   report("Actor-Klasse erkannt",tree.includes("ProbeActor"));
   report("World-Klasse erkannt",tree.includes("ProbeWorld"));
   const resourceButton=[...doc.querySelectorAll(".tree-item")].find(x=>x.title.endsWith("images/pixel.png"));
