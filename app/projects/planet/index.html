@@ -63,7 +63,7 @@
   async function Java_PlanetBrowserBootstrap_publishStatus(_lib,message){
     const value=String(message);
     status.textContent=value;
-    if(value.includes('Planet-Welt bereit')){
+    if(value.includes('Welt bereit:')){
       runtimeReady=true;
       controls.forEach(control=>control.disabled=false);
       window.parent.postMessage({type:'greenfoot-ready'},location.origin);
