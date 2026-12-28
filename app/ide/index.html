@@ -116,27 +116,25 @@
   function maskJavaNonCode(source) {
     let out='',i=0,state='code';
     while(i<source.length){
-      const c=source[i],n=source[i+1],t=source.slice(i,i+3);
+      const c=source[i],n=source[i+1];
       if(state==='code'){
         if(c==='/'&&n==='/'){out+='  ';i+=2;state='line';continue;}
         if(c==='/'&&n==='*'){out+='  ';i+=2;state='block';continue;}
-        if(t==='"\\"\\"'){out+='   ';i+=3;state='text';continue;}
         if(c==='"'){out+=' ';i++;state='string';continue;}
         if(c==="'"){out+=' ';i++;state='char';continue;}
         out+=c;i++;continue;
       }
-      if(state==='line'){if(c==='\\n'){out+='\\n';state='code';}else out+=' ';i++;continue;}
-      if(state==='block'){if(c==='*'&&n==='/'){out+='  ';i+=2;state='code';}else{out+=c==='\\n'?'\\n':' ';i++;}continue;}
-      if(state==='text'){if(t==='"\\"\\"'){out+='   ';i+=3;state='code';}else{out+=c==='\\n'?'\\n':' ';i++;}continue;}
-      if(c==='\\\\'){out+='  ';i+=2;continue;}
+      if(state==='line'){if(c==='\n'){out+='\n';state='code';}else out+=' ';i++;continue;}
+      if(state==='block'){if(c==='*'&&n==='/'){out+='  ';i+=2;state='code';}else{out+=c==='\n'?'\n':' ';i++;}continue;}
+      if(c==='\\'){out+='  ';i+=2;continue;}
       if((state==='string'&&c==='"')||(state==='char'&&c==="'")){out+=' ';i++;state='code';continue;}
-      out+=c==='\\n'?'\\n':' ';i++;
+      out+=c==='\n'?'\n':' ';i++;
     }
     return out;
   }
   function detectJavaTypes(source) {
     const masked=maskJavaNonCode(source),types=[];
-    const re=/\\b(class|interface|enum|record)\\s+([A-Za-z_$][\\w$]*)(?:\\s+extends\\s+([\\w$.]+))?/g;
+    const re=/\b(class|interface|enum|record)\s+([A-Za-z_$][\w$]*)(?:\s+extends\s+([\w$.]+))?/g;
     let match;
     while((match=re.exec(masked))){
       const parent=(match[3]||'').split('.').pop();
