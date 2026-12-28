@@ -35,6 +35,9 @@
   const canvas=document.getElementById('world'),ctx=canvas.getContext('2d'),cell=32;
   const actors=new Map(),commands=[];
   let runtimeReady=false;
+  let pollCount=0, nativeCalls=0, clickCount=0;
+  function logBridge(message){console.log('[Greenfoot bridge] '+message);}
+  function setStatus(message, ok=false){statusEl.textContent=message;statusEl.className=ok?'ok':'';}
   function draw(){
     ctx.fillStyle='#202b35';ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.strokeStyle='rgba(190,210,225,.18)';ctx.lineWidth=1;
@@ -47,14 +50,28 @@
       ctx.fillStyle='#111827';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(a.frame),x,y);
     }
   }
-  function Java_variant_probe5_BrowserRenderer_renderActor(_lib,x,y,frame){
+  async function Java_variant_probe5_BrowserRenderer_renderActor(_lib,x,y,frame){
+    nativeCalls++; logBridge('renderActor aufgerufen: x='+x+', y='+y+', frame='+frame);
     actors.set('actor',{x:Number(x),y:Number(y),frame:Number(frame)});draw();
   }
-  function Java_variant_probe5_BrowserRenderer_publishStatus(_lib,message){
-    statusEl.textContent=String(message);statusEl.className='ok';
+  async function Java_variant_probe5_BrowserRenderer_publishStatus(_lib,message){
+    nativeCalls++; logBridge('publishStatus: '+message); setStatus(String(message),true);
   }
-  function Java_variant_probe5_BrowserRenderer_pollCommand(_lib){return commands.length?commands.shift():0;}
-  function send(command){if(runtimeReady)commands.push(command);}
+  async function Java_variant_probe5_BrowserRenderer_pollCommand(_lib){
+    pollCount++;
+    if(commands.length){const command=commands.shift();logBridge('Java hat Befehl abgeholt: '+command);return command;}
+    if(pollCount===1 || pollCount%200===0) logBridge('pollCommand aktiv; Aufrufe='+pollCount);
+    return 0;
+  }
+  function send(command,label){
+    clickCount++; logBridge('Button-Klick '+label+'; runtimeReady='+runtimeReady);
+    if(!runtimeReady){setStatus('Klick erkannt, aber Java-Steuerung ist noch nicht bereit.');return;}
+    commands.push(command);setStatus('Browser hat '+label+' erkannt. Warte auf Java-Bestätigung…');
+  }
+  document.getElementById('start').onclick=()=>send(1,'Start');
+  document.getElementById('pause').onclick=()=>send(2,'Pause');
+  document.getElementById('act').onclick=()=>send(3,'Act');
+  document.getElementById('reset').onclick=()=>send(4,'Reset');
   draw();
   try{
     await cheerpjInit({version:11,status:'default',natives:{
@@ -63,11 +80,7 @@
       Java_variant_probe5_BrowserRenderer_pollCommand
     }});
     runtimeReady=true;buttons.forEach(b=>b.disabled=false);
-    document.getElementById('start').onclick=()=>send(1);
-    document.getElementById('pause').onclick=()=>send(2);
-    document.getElementById('act').onclick=()=>send(3);
-    document.getElementById('reset').onclick=()=>send(4);
-    statusEl.textContent='Java bereit. Starte originale Greenfoot-Simulation…';
+    setStatus('CheerpJ bereit. Starte Java…'); logBridge('CheerpJ initialisiert; natives registriert.');
     const exitCode=await cheerpjRunMain('variant.probe5.GreenfootBridgeLauncher',
       '/app/greenfoot-web/app/bridge/lib/greenfoot-web-runtime.jar');
     runtimeReady=false;buttons.forEach(b=>b.disabled=true);
