@@ -44,7 +44,7 @@
         log('Java-Laufzeit bereit. Starte SimulationProbeLauncher…');
         const exitCode = await cheerpjRunMain(
           'variant.probe.SimulationProbeLauncher',
-          '/app/variant-a-build/probe4-site/lib/greenfoot-probe.jar'
+          '/app/greenfoot-web/variant-a-build/probe4-site/lib/greenfoot-probe.jar'
         );
         log('Java-Prozess beendet. Exit-Code: ' + exitCode);
         log(exitCode === 0
