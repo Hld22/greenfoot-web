@@ -11,5 +11,6 @@ public final class GreenfootBridgeActor extends Actor {
         move(1);
         frame++;
         BrowserRenderer.renderActor(getX(), getY(), frame);
+        GreenfootBridgeLauncher.actorActed();
     }
 }
