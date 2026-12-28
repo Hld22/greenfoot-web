@@ -39,6 +39,8 @@
     <button id="loadPlanet" class="primary">▶ Planet-Demo laden</button>
     <button id="start" disabled>▶ Start</button>
     <button id="pause" disabled>Ⅱ Pause</button><button id="act" disabled>Act</button><button id="reset" disabled>↻ Reset</button>
+    <button id="saveFile" disabled>💾 Datei speichern</button>
+    <button id="downloadProject" disabled>⬇ Projekt-ZIP exportieren</button>
     <span id="toolbarStatus" class="hint" role="status">ZIP-Import bereit.</span>
   </nav>
   <main>
@@ -49,8 +51,8 @@
     </section>
     <section class="editor-panel" aria-label="Java-Quelltext">
       <div class="panel-title editor-head"><span id="sourceTitle">Quelltext</span><span id="sourceMeta">Nur Anzeige</span></div>
-      <div class="editor-note">Import-Vorschau: Java-Dateien werden auch dann angezeigt, wenn sie Syntax- oder Compilerfehler enthalten. Bearbeiten und Kompilieren kommen in einem späteren Schritt.</div>
-      <textarea id="sourceView" spellcheck="false" readonly placeholder="Wähle links eine Java-Datei aus."></textarea>
+      <div class="editor-note">Java- und Textdateien können bearbeitet und im Browser zwischengespeichert werden. Mit „Projekt-ZIP exportieren“ erhältst du eine neue ZIP-Datei mit den Änderungen. Kompilieren und Ausführen importierter Projekte folgen später.</div>
+      <textarea id="sourceView" spellcheck="false" placeholder="Wähle links eine Java-Datei aus."></textarea>
     </section>
     <section class="world-panel" aria-label="Greenfoot-Welt">
       <div class="panel-title">Welt · Planet-Demo</div>
@@ -68,10 +70,13 @@
   const fileTree=document.getElementById('fileTree');
   const sourceView=document.getElementById('sourceView');
   const sourceTitle=document.getElementById('sourceTitle');
+  const saveFileButton=document.getElementById('saveFile');
+  const downloadProjectButton=document.getElementById('downloadProject');
   const projectName=document.getElementById('projectName');
   const projectInfo=document.getElementById('projectInfo');
   let importedFiles=new Map();
   let selectedPath='';
+  let projectFileName='greenfoot-project.zip';
   const MAX_UNCOMPRESSED=50*1024*1024;
   const MAX_FILES=1500;
 
@@ -106,13 +111,49 @@
     if(!isFolder)button.addEventListener('click',()=>showSource(path));
     fileTree.appendChild(button);
   }
+  function saveCurrentFile() {
+    if(!selectedPath)return;
+    const file=importedFiles.get(selectedPath);
+    if(!file||file.text===undefined)return;
+    file.text=sourceView.value;
+    file.bytes=new TextEncoder().encode(file.text);
+    file.dirty=false;
+    saveFileButton.disabled=true;
+    sourceMeta.textContent='Gespeichert';
+    setStatus('Änderungen an '+selectedPath+' im Browser gespeichert.','ok');
+  }
   function showSource(path) {
+    if(selectedPath&&selectedPath!==path)saveCurrentFile();
     const file=importedFiles.get(path);if(!file)return;
     selectedPath=path;sourceTitle.textContent=path;
+    sourceView.readOnly=file.text===undefined;
     sourceView.value=file.text!==undefined?file.text:'[Keine Textvorschau verfügbar]'+String.fromCharCode(10)+'Dateigröße: '+(file.bytes?.byteLength||0)+' Bytes'+String.fromCharCode(10)+'Dateityp: '+(file.type||'unbekannt');
+    saveFileButton.disabled=file.text===undefined;
+    sourceMeta.textContent=file.text===undefined?'Binärdatei':'Bearbeitbar';
     sourceView.scrollTop=0;
     fileTree.querySelectorAll('.tree-item').forEach(button=>button.classList.toggle('active',button.title===path));
   }
+  sourceView.addEventListener('input',()=>{
+    const file=importedFiles.get(selectedPath);
+    if(file&&file.text!==undefined){file.dirty=true;saveFileButton.disabled=false;sourceMeta.textContent='Ungespeicherte Änderungen';}
+  });
+  saveFileButton.addEventListener('click',saveCurrentFile);
+  downloadProjectButton.addEventListener('click',async()=>{
+    try{
+      saveCurrentFile();
+      const zip=new JSZip();
+      for(const [path,file] of importedFiles){
+        if(file.text!==undefined)zip.file(path,file.text);
+        else zip.file(path,file.bytes);
+      }
+      const blob=await zip.generateAsync({type:'blob'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download=projectFileName;
+      document.body.appendChild(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      setStatus('Projekt-ZIP mit '+importedFiles.size+' Dateien exportiert.','ok');
+    }catch(error){setStatus('ZIP-Export fehlgeschlagen: '+(error.message||error),'error');}
+  });
   function maskJavaNonCode(source) {
     let out='',i=0,state='code';
     while(i<source.length){
@@ -193,6 +234,8 @@
       files.set(root+relative,fileData);
     }
     importedFiles=files;selectedPath='';
+    projectFileName=(file.name.toLowerCase().endsWith('.zip')?file.name.slice(0,-4):file.name)+'-bearbeitet.zip';
+    downloadProjectButton.disabled=false;
     const javaCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.java')).length;
     const resourceCount=files.size-javaCount;
     const displayRoot=root.endsWith('/')?root.slice(0,-1):root;
