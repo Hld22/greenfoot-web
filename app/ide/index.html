@@ -152,13 +152,13 @@
     if(normalized.startsWith('/')||/^[a-zA-Z]:/.test(normalized))return false;
     return !normalized.split('/').some(part=>part==='..');
   }
-  function addTreeButton(label,path,isFolder=false) {
+  function addTreeButton(label,path,isFolder=false,parent=fileTree) {
     const button=document.createElement('button');
     button.type='button';button.className='tree-item'+(isFolder?' folder':'')+(path===selectedPath?' active':'');
     button.textContent=(isFolder?'▸ ':'')+label;
     button.title=path;
     if(!isFolder)button.addEventListener('click',()=>showSource(path));
-    fileTree.appendChild(button);
+    parent.appendChild(button);
   }
   function saveCurrentFile() {
     if(!selectedPath)return;
@@ -272,7 +272,7 @@
         const empty=document.createElement('div');empty.className='tree-empty';empty.textContent='Keine Dateien';children.appendChild(empty);
       }else{
         items.forEach(item=>{
-          addTreeButton(item.label,item.path);
+          addTreeButton(item.label,item.path,false,children);
           const button=children.lastElementChild;
           if(item.relative&&item.relative.includes('/')){
             const sub=document.createElement('span');sub.className='tree-path';sub.textContent=item.relative.slice(0,item.relative.lastIndexOf('/'));
