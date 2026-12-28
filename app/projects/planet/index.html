@@ -38,6 +38,7 @@
   const commandQueue=[];
   const controls=['start','pause','act','reset'].map(id=>document.getElementById(id));
   let stageScale=1;
+  let importedRunStarted=false;
   function applyStageScale(){if(canvas.width)canvas.style.width=Math.round(canvas.width*stageScale)+'px';}
   window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent)return;if(event.data?.type==='greenfoot-stage-scale'){const scale=Number(event.data.scale);if(Number.isFinite(scale)){stageScale=Math.max(.5,Math.min(1.5,scale));applyStageScale();}}});
   function sendCommand(command,label){
@@ -98,6 +99,47 @@
     cheerpOSAddStringFile(memoryPath,bytes);
     console.log('[Planet] '+label+' in CheerpJ-Speicher geladen:',bytes.length,'Bytes');
   }
+  window.addEventListener('message',async event=>{
+    if(event.origin!==location.origin||event.source!==window.parent)return;
+    if(event.data?.type!=='greenfoot-run-imported-project')return;
+    if(importedRunStarted){status.textContent='Eine Simulation läuft bereits. Bitte die Seite neu laden, bevor du ein anderes Projekt startest.';return;}
+    const project=event.data;
+    if(!Array.isArray(project.files)||!project.worldClass){status.textContent='Ungültige Projektdaten empfangen.';return;}
+    importedRunStarted=true;button.disabled=true;
+    try{
+      status.textContent='CheerpJ wird für das importierte Projekt initialisiert…';
+      await cheerpjInit({version:11,status:'default',natives:{
+        Java_PlanetBrowserBootstrap_publishFrame,
+        Java_PlanetBrowserBootstrap_publishStatus,
+        Java_PlanetBrowserBootstrap_pollCommand
+      }});
+      await Promise.all([
+        loadJarIntoMemory('/app/projects/planet/planet-browser-bootstrap.jar','/str/planet-browser-bootstrap.jar','Bootstrap-JAR'),
+        loadJarIntoMemory('/poc/Planet_test.jar','/str/Planet_test.jar','Greenfoot-Laufzeit')
+      ]);
+      let totalBytes=0;
+      for(const file of project.files){
+        if(typeof file.path!=='string'||file.path.startsWith('/')||file.path.split('/').includes('..'))throw new Error('Unsicherer Projektpfad: '+file.path);
+        const bytes=new Uint8Array(file.bytes);
+        totalBytes+=bytes.byteLength;
+        if(totalBytes>50*1024*1024)throw new Error('Projektdateien überschreiten 50 MB.');
+        cheerpOSAddStringFile('/str/imported-project/'+file.path,bytes);
+      }
+      if(!project.files.some(file=>file.path.toLowerCase().endsWith('.greenfoot')))throw new Error('project.greenfoot fehlt im importierten Projekt.');
+      status.textContent='Projektdateien geladen ('+project.files.length+' Dateien). Starte '+project.worldClass+'…';
+      window.parent.postMessage({type:'greenfoot-status',message:'Java-Laufzeit startet '+project.worldClass+'…'},location.origin);
+      const classPath='/str/planet-browser-bootstrap.jar:/str/imported-project:/str/Planet_test.jar';
+      const exitCode=await cheerpjRunMain('PlanetBrowserBootstrap',classPath,project.worldClass);
+      runtimeReady=false;controls.forEach(control=>control.disabled=true);
+      status.textContent+='\\nJava-Bootstrap beendet. Exit-Code: '+exitCode;
+    }catch(error){
+      console.error('[Greenfoot] Projektstart fehlgeschlagen:',error);
+      status.textContent='Projektstart fehlgeschlagen: '+(error?.stack||error);
+      runtimeReady=false;controls.forEach(control=>control.disabled=true);
+      importedRunStarted=false;button.disabled=false;
+      window.parent.postMessage({type:'greenfoot-status',message:'Projektstart fehlgeschlagen: '+(error?.message||error)},location.origin);
+    }
+  });
   button.addEventListener('click',async()=>{
     if(started)return;
     started=true;button.disabled=true;
