@@ -108,28 +108,67 @@
   }
   function showSource(path) {
     const file=importedFiles.get(path);if(!file)return;
-    selectedPath=path;sourceTitle.textContent=path;sourceView.value=file.text;
+    selectedPath=path;sourceTitle.textContent=path;
+    sourceView.value=file.text!==undefined?file.text:'[Keine Textvorschau verfügbar]\\nDateigröße: '+(file.bytes?.byteLength||0)+' Bytes\\nDateityp: '+(file.type||'unbekannt');
     sourceView.scrollTop=0;
     fileTree.querySelectorAll('.tree-item').forEach(button=>button.classList.toggle('active',button.title===path));
+  }
+  function maskJavaNonCode(source) {
+    let out='',i=0,state='code';
+    while(i<source.length){
+      const c=source[i],n=source[i+1],t=source.slice(i,i+3);
+      if(state==='code'){
+        if(c==='/'&&n==='/'){out+='  ';i+=2;state='line';continue;}
+        if(c==='/'&&n==='*'){out+='  ';i+=2;state='block';continue;}
+        if(t==='"\\"\\"'){out+='   ';i+=3;state='text';continue;}
+        if(c==='"'){out+=' ';i++;state='string';continue;}
+        if(c==="'"){out+=' ';i++;state='char';continue;}
+        out+=c;i++;continue;
+      }
+      if(state==='line'){if(c==='\\n'){out+='\\n';state='code';}else out+=' ';i++;continue;}
+      if(state==='block'){if(c==='*'&&n==='/'){out+='  ';i+=2;state='code';}else{out+=c==='\\n'?'\\n':' ';i++;}continue;}
+      if(state==='text'){if(t==='"\\"\\"'){out+='   ';i+=3;state='code';}else{out+=c==='\\n'?'\\n':' ';i++;}continue;}
+      if(c==='\\\\'){out+='  ';i+=2;continue;}
+      if((state==='string'&&c==='"')||(state==='char'&&c==="'")){out+=' ';i++;state='code';continue;}
+      out+=c==='\\n'?'\\n':' ';i++;
+    }
+    return out;
+  }
+  function detectJavaTypes(source) {
+    const masked=maskJavaNonCode(source),types=[];
+    const re=/\\b(class|interface|enum|record)\\s+([A-Za-z_$][\\w$]*)(?:\\s+extends\\s+([\\w$.]+))?/g;
+    let match;
+    while((match=re.exec(masked))){
+      const parent=(match[3]||'').split('.').pop();
+      const kind=parent==='Actor'?'Actor':parent==='World'?'World':match[1];
+      types.push({name:match[2],kind,parent:match[3]||''});
+    }
+    return types;
   }
   function renderTree(root) {
     fileTree.replaceChildren();
     const paths=[...importedFiles.keys()].sort((a,b)=>a.localeCompare(b,'de'));
     const javaPaths=paths.filter(path=>path.toLowerCase().endsWith('.java'));
     const otherPaths=paths.filter(path=>!path.toLowerCase().endsWith('.java'));
-    if(javaPaths.length===0) {
-      const note=document.createElement('div');note.className='empty';note.textContent='Keine Java-Dateien im Szenario gefunden. Andere Projektdateien wurden trotzdem importiert.';
-      fileTree.appendChild(note);
+    const classes=[];
+    for(const path of javaPaths){
+      const file=importedFiles.get(path);file.types=detectJavaTypes(file.text||'');
+      file.types.forEach(type=>classes.push({path,...type}));
     }
-    const javaHeader=document.createElement('div');javaHeader.className='empty';javaHeader.textContent='JAVA-KLASSEN · '+javaPaths.length;
+    const actorWorld=classes.filter(type=>type.kind==='Actor'||type.kind==='World');
+    const heading=document.createElement('div');heading.className='empty';
+    heading.textContent='ACTORS / WORLDS · '+actorWorld.length;fileTree.appendChild(heading);
+    actorWorld.forEach(type=>addTreeButton((type.kind==='Actor'?'🟢 ':'🌍 ')+type.name+' — '+type.path.slice(root.length),type.path));
+    const javaHeader=document.createElement('div');javaHeader.className='empty';javaHeader.textContent='JAVA-DATEIEN · '+javaPaths.length;
     fileTree.appendChild(javaHeader);
     javaPaths.forEach(path=>addTreeButton(path.slice(root.length),path));
-    const otherHeader=document.createElement('div');otherHeader.className='empty';otherHeader.textContent='WEITERE DATEIEN · '+otherPaths.length;
+    const otherHeader=document.createElement('div');otherHeader.className='empty';otherHeader.textContent='RESSOURCEN / WEITERE DATEIEN · '+otherPaths.length;
     fileTree.appendChild(otherHeader);
     otherPaths.slice(0,100).forEach(path=>addTreeButton(path.slice(root.length),path));
     if(otherPaths.length>100){const note=document.createElement('div');note.className='empty';note.textContent=(otherPaths.length-100)+' weitere Dateien importiert.';fileTree.appendChild(note);}
     if(javaPaths.length)showSource(javaPaths[0]);
-    else {sourceTitle.textContent='Kein Java-Quelltext';sourceView.value='';}
+    else if(otherPaths.length)showSource(otherPaths[0]);
+    else {sourceTitle.textContent='Keine Dateien';sourceView.value='';}
   }
   async function importZip(file) {
     if(!window.JSZip)throw new Error('Die ZIP-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen und Seite neu laden.');
@@ -137,36 +176,31 @@
     const zip=await JSZip.loadAsync(file,{checkCRC32:true});
     const entries=Object.values(zip.files).filter(entry=>!entry.dir);
     if(entries.length>MAX_FILES)throw new Error('Das Archiv enthält mehr als '+MAX_FILES+' Dateien.');
-    let total=0;
-    for(const entry of entries){
-      if(!safeZipPath(entry.name))throw new Error('Unsicherer Dateipfad im ZIP-Archiv: '+entry.name);
-      const size=entry._data?.uncompressedSize||0;total+=size;
-      if(total>MAX_UNCOMPRESSED)throw new Error('Das entpackte Projekt überschreitet 50 MB.');
-    }
+    for(const entry of entries)if(!safeZipPath(entry.name))throw new Error('Unsicherer Dateipfad im ZIP-Archiv: '+entry.name);
     const scenarioFiles=entries.filter(entry=>entry.name.split('/').pop().toLowerCase()==='project.greenfoot');
     if(scenarioFiles.length!==1)throw new Error('Es muss genau eine project.greenfoot-Datei im ZIP-Archiv vorhanden sein. Gefunden: '+scenarioFiles.length+'.');
     const marker=scenarioFiles[0].name;
     const root=marker.includes('/')?marker.slice(0,marker.lastIndexOf('/')+1):'';
-    const files=new Map();
+    const files=new Map();let total=0;
     for(const entry of entries){
       if(!entry.name.startsWith(root))continue;
       const relative=entry.name.slice(root.length);
-      if(!relative||relative.includes('/../'))continue;
-      if(!/\.(java|greenfoot|png|jpe?g|gif|wav|mp3|txt|properties|class)$/i.test(relative)&&!relative.toLowerCase().startsWith('images/'))continue;
-      const textFile=/\.(java|greenfoot|txt|properties)$/i.test(relative);
-      if(textFile) {
-        const text=await entry.async('string');
-        files.set(root+relative,{text});
-      } else {
-        files.set(root+relative,{text:'[Binärdatei – im ZIP-Import übernommen; Vorschau nicht verfügbar.]'});
-      }
+      if(!relative)continue;
+      const bytes=await entry.async('uint8array');
+      total+=bytes.byteLength;
+      if(total>MAX_UNCOMPRESSED)throw new Error('Das entpackte Projekt überschreitet 50 MB.');
+      const textFile=/\\.(java|greenfoot|txt|properties|html|xml|json|csv|md)$/i.test(relative);
+      const fileData={bytes,type:relative.split('.').pop().toLowerCase()};
+      if(textFile)fileData.text=new TextDecoder('utf-8').decode(bytes);
+      files.set(root+relative,fileData);
     }
     importedFiles=files;selectedPath='';
     const javaCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.java')).length;
-    projectName.textContent='Projekt: '+(root?root.replace(/\/$/,''):file.name.replace(/\.zip$/i,''));
-    projectInfo.textContent='Importiert: '+files.size+' relevante Dateien · '+javaCount+' Java-Dateien. Projektstruktur erkannt; Java-Code wurde nicht kompiliert oder ausgeführt.';
+    const resourceCount=files.size-javaCount;
+    projectName.textContent='Projekt: '+(root?root.replace(/\\/$/,''):file.name.replace(/\\.zip$/i,''));
+    projectInfo.textContent='Importiert: '+files.size+' Dateien · '+javaCount+' Java-Dateien · '+resourceCount+' weitere Dateien. Ressourcenbytes bleiben lokal im Arbeitsspeicher; Java-Code wurde nicht kompiliert oder ausgeführt.';
     renderTree(root);
-    setStatus('Projekt importiert: '+javaCount+' Java-Dateien.','ok');
+    setStatus('Projekt importiert: '+javaCount+' Java-Dateien, '+resourceCount+' weitere Dateien.','ok');
   }
   zipInput.addEventListener('change',async()=>{
     const file=zipInput.files?.[0];if(!file)return;
