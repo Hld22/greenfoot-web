@@ -21,6 +21,7 @@ document.getElementById("run").addEventListener("click",async()=>{
   const actor="package probe;\nimport greenfoot.Actor;\n// class Fake extends World\npublic class ProbeActor extends Actor {\n String example = \"class Hidden extends World\";\n void act() { int value = ; }\n}\n";
   const world="package probe;\nimport greenfoot.World;\npublic class ProbeWorld extends World {\n public ProbeWorld(){ super(10,10,1); }\n}\n";
   zip.file(root+"ProbeActor.java",actor);zip.file(root+"ProbeWorld.java",world);
+  zip.file(root+"probe/ProbeWorld.class",new Uint8Array([202,254,186,190,0,0,0,55]));
   zip.file(root+"images/pixel.png",new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]));
   zip.file("outside/ignored.txt","outside root");
   const blob=await zip.generateAsync({type:"blob"});
@@ -40,6 +41,7 @@ document.getElementById("run").addEventListener("click",async()=>{
   report("Java-Dateien trotz Syntaxfehler",source.includes("int value = ;"),"ProbeActor.java enthält absichtlich ungültigen Code");
   report("Actor-Klasse erkannt",tree.includes("ProbeActor"));
   report("World-Klasse erkannt",tree.includes("ProbeWorld"));
+  report("Startvoraussetzungen für kompilierte Projekte erkannt",!doc.getElementById("runImported").disabled,"World-Klassenbytecode und Java-World-Klasse vorhanden");
   const resourceButton=[...doc.querySelectorAll(".tree-item")].find(x=>x.title.endsWith("images/pixel.png"));
   if(resourceButton)resourceButton.click();
   const preview=cm?cm.getValue():doc.getElementById("sourceView").value;

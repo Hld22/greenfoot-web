@@ -72,6 +72,7 @@
     <label class="upload-label" for="projectZip">Greenfoot-ZIP öffnen</label>
     <input id="projectZip" class="hidden" type="file" accept=".zip,application/zip">
     <button id="loadPlanet" class="primary">▶ Planet-Demo laden</button>
+    <button id="runImported" disabled>▶ Importiertes Projekt starten</button>
     <button id="start" disabled>▶ Start</button>
     <button id="pause" disabled>Ⅱ Pause</button><button id="act" disabled>Act</button><button id="reset" disabled>↻ Reset</button>
     <button id="saveFile" disabled>💾 Datei speichern</button>
@@ -90,11 +91,11 @@
       <textarea id="sourceView" spellcheck="false" placeholder="Wähle links eine Java-Datei aus."></textarea>
     </section>
     <section class="world-panel" aria-label="Greenfoot-Welt">
-      <div class="panel-title world-head"><span>Welt · Planet-Demo</span><label class="stage-zoom" for="stageZoom">Bühne <input id="stageZoom" type="range" min="50" max="150" step="5" value="100"><output id="stageZoomValue">100&nbsp;%</output></label></div>
+      <div class="panel-title world-head"><span>Welt · Simulation</span><label class="stage-zoom" for="stageZoom">Bühne <input id="stageZoom" type="range" min="50" max="150" step="5" value="100"><output id="stageZoomValue">100&nbsp;%</output></label></div>
       <div class="world-wrap"><iframe class="world-frame" src="../projects/planet/" title="Planet Greenfoot-Simulation"></iframe></div>
     </section>
   </main>
-  <footer>Projektdateien bleiben lokal im Browser. Importierte Projekte werden noch nicht ausgeführt; die Welt rechts ist die Planet-Demo.</footer>
+  <footer>Projektdateien bleiben lokal im Browser. Ausführung importierter Projekte benötigt bereits kompilierte .class-Dateien; Java-Änderungen werden noch nicht kompiliert.</footer>
 <script>
 (() => {
   const frame=document.querySelector('.world-frame');
@@ -124,10 +125,13 @@
   const sourceMeta=document.getElementById('sourceMeta');
   const saveFileButton=document.getElementById('saveFile');
   const downloadProjectButton=document.getElementById('downloadProject');
+  const runImportedButton=document.getElementById('runImported');
   const projectName=document.getElementById('projectName');
   const projectInfo=document.getElementById('projectInfo');
   let importedFiles=new Map();
   let selectedPath='';
+  let projectRoot='';
+  let importedWorldClass='';
   let projectFileName='greenfoot-project.zip';
   const MAX_UNCOMPRESSED=50*1024*1024;
   const MAX_FILES=1500;
@@ -145,7 +149,9 @@
     if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
     if(event.data?.type==='greenfoot-ready'){
       controls.forEach(button=>button.disabled=false);
-      setStatus('Planet-Demo bereit.','ok');loadButton.disabled=true;
+      setStatus('Greenfoot-Simulation bereit.','ok');loadButton.disabled=true;
+    }else if(event.data?.type==='greenfoot-project-failed'){
+      runImportedButton.disabled=false;setStatus(String(event.data.message),'error');
     }else if(event.data?.type==='greenfoot-status')setStatus(String(event.data.message));
   });
   frame.addEventListener('load',()=>{if(!loadButton.disabled)setStatus('ZIP-Import bereit.');});
@@ -240,6 +246,17 @@
       name.endsWith('.class')||name.endsWith('.ctxt')||name.startsWith('.')||
       path.split('/').some(part=>part.startsWith('.'));
   }
+  function findWorldClass(files){
+    for(const [path,file] of files){
+      if(!path.toLowerCase().endsWith('.java')||file.text===undefined)continue;
+      const types=detectJavaTypes(file.text);
+      const world=types.find(type=>type.kind==='World');
+      if(!world)continue;
+      const packageMatch=file.text.match(/^\s*package\s+([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*;/m);
+      return (packageMatch?packageMatch[1]+'.':'')+world.name;
+    }
+    return '';
+  }
   function renderTree(root) {
     fileTree.replaceChildren();
     const paths=[...importedFiles.keys()].sort((a,b)=>a.localeCompare(b,'de'));
@@ -322,7 +339,15 @@
       if(textFile)fileData.text=new TextDecoder('utf-8').decode(bytes);
       files.set(root+relative,fileData);
     }
-    importedFiles=files;selectedPath='';
+    importedFiles=files;selectedPath='';projectRoot=root;
+    importedWorldClass=findWorldClass(files);
+    const compiledCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.class')).length;
+    const worldClassFile=importedWorldClass?importedWorldClass.replace(/\./g,'/')+'.class':'';
+    const worldBytecodeExists=[...files.keys()].some(path=>path.slice(root.length)===worldClassFile);
+    runImportedButton.disabled=!(compiledCount>0&&importedWorldClass&&worldBytecodeExists);
+    runImportedButton.title=runImportedButton.disabled
+      ?'Benötigt die kompilierte .class-Datei der erkannten World-Klasse sowie weitere Projektklassen.'
+      :'Startet die importierten kompilierten Klassen im Browser.';
     projectFileName=(file.name.toLowerCase().endsWith('.zip')?file.name.slice(0,-4):file.name)+'-bearbeitet.zip';
     downloadProjectButton.disabled=false;
     const javaCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.java')).length;
@@ -330,10 +355,30 @@
     const displayRoot=root.endsWith('/')?root.slice(0,-1):root;
     const zipName=file.name.toLowerCase().endsWith('.zip')?file.name.slice(0,-4):file.name;
     projectName.textContent='Projekt: '+(root?displayRoot:zipName);
-    projectInfo.textContent='Importiert: '+files.size+' Dateien · '+javaCount+' Java-Dateien · '+resourceCount+' weitere Dateien. Ressourcenbytes bleiben lokal im Arbeitsspeicher; Java-Code wurde nicht kompiliert oder ausgeführt.';
+    projectInfo.textContent='Importiert: '+files.size+' Dateien · '+javaCount+' Java-Dateien · '+resourceCount+' weitere Dateien · '+compiledCount+' kompilierte Klassen. '+(runImportedButton.disabled?'Zum Ausführen werden .class-Dateien und eine erkannte World-Klasse benötigt.':'World-Klasse erkannt: '+importedWorldClass+'. Die vorhandenen .class-Dateien können gestartet werden; Änderungen am Java-Quelltext werden dabei noch nicht neu kompiliert.');
     renderTree(root);
     setStatus('Projekt importiert: '+javaCount+' Java-Dateien, '+resourceCount+' weitere Dateien.','ok');
   }
+  runImportedButton.addEventListener('click',async()=>{
+    if(runImportedButton.disabled||!importedFiles.size||!importedWorldClass)return;
+    try{
+      saveCurrentFile();
+      const payload=[];
+      for(const [path,file] of importedFiles){
+        const relative=path.startsWith(projectRoot)?path.slice(projectRoot.length):path;
+        if(!relative)continue;
+        const bytes=file.text!==undefined?new TextEncoder().encode(file.text):file.bytes;
+        const copy=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+        payload.push({path:relative,bytes:copy});
+      }
+      if(!payload.some(file=>file.path.toLowerCase().endsWith('.class'))){
+        setStatus('Keine kompilierten .class-Dateien im Projekt gefunden.','error');return;
+      }
+      runImportedButton.disabled=true;
+      setStatus('Übertrage '+payload.length+' Projektdateien an die Java-Laufzeit…');
+      frame.contentWindow.postMessage({type:'greenfoot-run-imported-project',worldClass:importedWorldClass,files:payload},location.origin);
+    }catch(error){runImportedButton.disabled=false;setStatus('Projekt konnte nicht vorbereitet werden: '+(error.message||error),'error');}
+  });
   zipInput.addEventListener('change',async()=>{
     const file=zipInput.files?.[0];if(!file)return;
     zipInput.disabled=true;setStatus('ZIP wird geprüft und eingelesen…');

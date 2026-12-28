@@ -22,6 +22,7 @@ try {
     "Java-Dateien trotz Syntaxfehler",
     "Actor-Klasse erkannt",
     "World-Klasse erkannt",
+    "Startvoraussetzungen für kompilierte Projekte erkannt",
     "Binärdatei gespeichert",
     "Java-Datei bearbeitet und gespeichert",
     "Datei außerhalb Szenario-Wurzel ignoriert"
@@ -43,7 +44,7 @@ try {
   if (fileInfo.size <= 0) throw new Error("Der ZIP-Export ist leer.");
   console.log("BESTANDEN: Projekt-ZIP exportiert (" + fileInfo.size + " Bytes).");
   if (failures.length) throw new Error("Browser-JavaScript-Fehler: " + failures.join("; "));
-  console.log("Alle 8 ZIP-Import-/Editor-Tests bestanden.");
+  console.log("Alle 9 ZIP-Import-/Editor-Tests bestanden.");
 } finally {
   await browser.close();
 }
