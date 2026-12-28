@@ -1,0 +1,43 @@
+name: Greenfoot ZIP import browser test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/ide/**"
+      - "tests/**"
+      - ".github/workflows/zip-import-browser-test.yml"
+  push:
+    branches: [main, feature/greenfoot-zip-import]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zip-import-browser-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser test dependencies
+        run: npm install --no-save playwright http-server
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start local web server
+        run: |
+          npx http-server . -p 8000 -c-1 > /tmp/greenfoot-http.log 2>&1 &
+          echo $! > /tmp/greenfoot-http.pid
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8000/tests/zip-import-smoke.html > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+      - name: Run ZIP import test in Chromium
+        run: node tests/zip-import-playwright.mjs
