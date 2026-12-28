@@ -33,22 +33,25 @@ document.getElementById("run").addEventListener("click",async()=>{
   const tree=doc.getElementById("fileTree").innerText;
   report("ZIP wird eingelesen",doc.getElementById("toolbarStatus").textContent.includes("Projekt importiert"));
   const actorFile=[...doc.querySelectorAll(".tree-item")].find(x=>x.title.endsWith("ProbeActor.java"));if(actorFile)actorFile.click();
-  const source=doc.getElementById("sourceView").value;
+  const editorElement=doc.querySelector(".CodeMirror");
+  const cm=editorElement?.CodeMirror;
+  const source=cm?cm.getValue():doc.getElementById("sourceView").value;
+  report("Java-Syntaxhervorhebung aktiv",!!doc.querySelector(".CodeMirror .cm-keyword"),"Java-Schlüsselwörter werden farbig markiert");
   report("Java-Dateien trotz Syntaxfehler",source.includes("int value = ;"),"ProbeActor.java enthält absichtlich ungültigen Code");
   report("Actor-Klasse erkannt",tree.includes("ProbeActor"));
   report("World-Klasse erkannt",tree.includes("ProbeWorld"));
   const resourceButton=[...doc.querySelectorAll(".tree-item")].find(x=>x.title.endsWith("images/pixel.png"));
   if(resourceButton)resourceButton.click();
-  const preview=doc.getElementById("sourceView").value;
+  const preview=cm?cm.getValue():doc.getElementById("sourceView").value;
   report("Binärdatei gespeichert",preview.includes("Dateigröße: 12 Bytes"),preview.replace(/\n/g," | "));
   if(actorFile)actorFile.click();
   const editable=doc.getElementById("sourceView");
-  editable.value+="\\n// Browser-Test: Änderung gespeichert";
-  editable.dispatchEvent(new win.Event("input",{bubbles:true}));
+  if(cm)cm.setValue(cm.getValue()+"\\n// Browser-Test: Änderung gespeichert");
+  else {editable.value+="\\n// Browser-Test: Änderung gespeichert";editable.dispatchEvent(new win.Event("input",{bubbles:true}));}
   doc.getElementById("saveFile").click();
   if(resourceButton)resourceButton.click();
   if(actorFile)actorFile.click();
-  report("Java-Datei bearbeitet und gespeichert",editable.value.includes("// Browser-Test: Änderung gespeichert"));
+  report("Java-Datei bearbeitet und gespeichert",(cm?cm.getValue():editable.value).includes("// Browser-Test: Änderung gespeichert"));
   report("Datei außerhalb Szenario-Wurzel ignoriert",!tree.includes("outside/ignored.txt"));
  }catch(error){const li=document.createElement("li");li.className="fail";li.textContent="TESTABBRUCH: "+error.message;results.appendChild(li);}
 });
