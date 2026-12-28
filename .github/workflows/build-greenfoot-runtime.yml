@@ -1,0 +1,31 @@
+name: Build Greenfoot Web runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integration/greenfoot-web-structure
+    paths:
+      - 'app/bridge/**'
+      - 'variant-a-build/probe4-site/lib/greenfoot-probe.jar'
+      - '.github/workflows/build-greenfoot-runtime.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build integrated runtime
+        run: bash app/bridge/build.sh
+      - name: Upload runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: greenfoot-web-runtime
+          path: app/bridge/lib/greenfoot-web-runtime.jar
+          if-no-files-found: error
