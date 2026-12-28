@@ -1,0 +1,11 @@
+{
+  "id": "planet",
+  "name": "Planet",
+  "kind": "existing-jar-launch-test",
+  "artifact": "poc/Planet_test.jar",
+  "entryClass": "WebLauncher",
+  "javaVersion": 25,
+  "launchPage": "app/projects/planet/",
+  "status": "unverified-in-browser",
+  "notes": "Uses the existing POC package without copying the binary. This is not yet a validated full Greenfoot project import."
+}
