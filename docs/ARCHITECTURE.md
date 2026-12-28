@@ -1,61 +1,41 @@
-# Greenfoot Web – Architektur und Integrationsplan
-
-## Ziel
-
-Eine eigenständige, browserbasierte, kostenlose Greenfoot-Lernumgebung mit Java/Greenfoot als bewusst begrenztem Funktionsumfang. Hosting soll statisch möglich bleiben; Projekte werden zunächst lokal im Browser gespeichert.
-
-## Zielarchitektur
+# Architektur
 
 ```text
-app/
-  editor/       Java-Editor und Diagnose
-  world/        Canvas-Renderer und Eingabeadapter
-  runtime/      CheerpJ-Initialisierung und Java-Start
-  bridge/       JavaScript-Native-Bridge und Actor-Adapter
-  projects/     Projektmodell und ZIP-Import/Export
-java/
-  greenfoot-core/   geprüfter Original-Greenfoot-Kern (Quelle, Lizenz)
-  adapters/         Browser-Plattformadapter
-projects/
-  examples/         Beispielprojekte
-tests/
-  probe4/           Laufzeit-Regression
-  probe5/           Bridge-Regression
+app/ide/        Oberfläche: Projekt, Editor, Objektmenüs (JavaScript, ohne Framework)
+app/runtime/    führt ein Projekt aus: CheerpJ, Canvas, Eingaben, Klang (läuft im iframe)
+app/vendor/     gebündelte Bibliotheken: CodeMirror, JSZip (erzeugt aus tools/vendor.js)
+java/greenfoot-core/  originale Greenfoot-Klassen ohne Desktop-Oberfläche
+java/adapters/        Browser-Anpassung: Compiler, Steuerung, Zeichnen, Klang
+java/lib/             ASM (Bytecode)
+projects/examples/    eigene Beispielprojekte
+tests/                automatische Tests
 ```
 
-Diese Struktur ist das Zielbild. Komponenten werden erst dann als integriert markiert, wenn sie reproduzierbar gebaut und im Browser getestet wurden.
+`tools/build-runtime.sh` fügt Engine, Anpassung und ASM zu `app/runtime/greenfoot-web-runtime.jar` zusammen.
 
-## Bereits im Browser nachgewiesen
+## Ablauf
 
-1. Probe 4: CheerpJ 5.1 startet Java 11 und den vorhandenen originalen Greenfoot-Simulations-Probe. Bestätigt wurden Exit-Code 0 und `ORIGINAL_SIMULATION_PROBE=5->6; actCount=1; completed=true; threadAlive=false`.
-2. Probe 5: Eine Java-Klasse ruft JavaScript-Native-Methoden auf; JavaScript zeichnet einen Demonstrations-Actor in Canvas. Bestätigt wurde `JAVA_BROWSER_BRIDGE=OK; frames=9; completed=true`.
+1. Die IDE packt das Projekt in ein ZIP (Quelltexte in UTF-8) und übergibt es der Laufzeit.
+2. Java liest das ZIP in den Speicher und übersetzt es mit dem `javac`, das in CheerpJ (Java 11) enthalten ist. Fehler gehen als Liste mit Datei, Zeile und Spalte zurück.
+3. Beim Laden der Klassen baut `GuardTransformer` Wächteraufrufe ein (siehe unten).
+4. Die originale `Simulation` führt die Welt aus. Bilder gehen als rohe Pixel an das Canvas.
 
-## Neuer Integrationsversuch – noch nicht verifiziert
+JavaScript und Java tauschen Textbefehle aus: `Bridge.nextCommand()` holt Befehle ab, `Bridge.event()` meldet Ereignisse als JSON. Alle Befehle stehen in `Main.java`, alle Ereignisse in `onEvent` in `app/ide/ide.js`.
 
-Unter `app/bridge/` liegt ein Java-Adapter, der:
-- von `greenfoot.Actor` erbt,
-- die Bewegung über `move(1)` ausführt,
-- in einer von `greenfoot.World` abgeleiteten Welt läuft,
-- die tatsächlichen Koordinaten über CheerpJ-Native-Methoden an Canvas meldet.
+## Warum es den Wächter gibt
 
-Der Build verwendet die Probe-4-JAR als Klassenbasis. Ein GitHub-Actions-Workflow kompiliert die zusätzlichen Klassen und stellt die kombinierte JAR als Artefakt bereit. Erst der anschließende Browserlauf kann bestätigen, ob diese Integration funktioniert.
+In CheerpJ laufen alle Java-Threads im selben Browser-Thread. Eine Endlosschleife würde die ganze Seite einfrieren, auch jeden Knopf und jeden Timer, der sie beenden soll. Deshalb ruft jede Methode und jede Schleife eines Projekts `Guard` auf:
 
-## Noch offen
+- **Atempause:** spätestens alle 15 ms kommt der Browser an die Reihe.
+- **Reset:** wirft im laufenden `act()` eine `ActInterruptedException`, die Greenfoot selbst kennt und still behandelt.
+- **Pause:** hält ein langes `act()` an Ort und Stelle an. Kurze laufen zu Ende.
+- **Rekursion:** endet nach 3000 Aufrufen, bevor der Browser-Stack voll ist.
+- **Zeilennummern:** CheerpJ liefert in Stacktraces keine, der Wächter merkt sich die aktuelle Zeile.
+- **`System.exit()`:** beendet nur die Simulation. Ohne Umleitung stürzt der Browser-Tab ab.
 
-- Der neue Actor-/World-Bridge-Test muss noch erfolgreich gebaut und in CheerpJ ausgeführt werden.
-- `GreenfootImage`-Rendering, Welt-Hintergründe, Tastatur/Maus, Pause/Reset und Thread-Abbruch müssen geprüft werden.
-- Es gibt noch keinen Java-Editor, keine Schülercode-Kompilierung und keinen ZIP-Projektimport.
+## Änderungen an Greenfoot
 
-## Integrationsreihenfolge
-
-1. Originalen Actor/World-Kern über die Browser-Bridge zeichnen (aktueller Schritt).
-2. GreenfootImage-/Sprite-Übertragung und Welt-Hintergrund ergänzen.
-3. Start/Pause/Act/Reset und Eingaben anbinden.
-4. Erst danach Editor, Kompilierung und ZIP-Import integrieren.
-
-## Aufräumregeln
-
-- Probe-4- und Probe-5-Referenztests bleiben unverändert und separat.
-- Quellcode, Lizenzhinweise und Beispielprojekte werden nicht als „unnötig“ gelöscht.
-- Generierte Klassen und redundante Kopien dürfen erst entfernt werden, wenn sie nicht mehr für reproduzierbare Builds oder GitHub-Pages-Tests benötigt werden.
-- ZIP-Archive bleiben vorerst als historische Entwicklungsartefakte erhalten. Nach Prüfung kann eine gezielte Bereinigung erfolgen.
+- `greenfoot/GreenfootImage.java`: Drehen und Spiegeln ohne `AffineTransformOp`, das CheerpJ nicht unterstützt.
+- `greenfoot/sound/SoundFactory.java`: spielt Klänge über Web Audio.
+- `javafx/scene/input/`: nur die beiden Aufzählungen, die die Engine für Tasten und Maus braucht.
+- Entfernt: Desktop-Oberfläche, BlueJ, JavaFX, Stride, Export, MP3-Decoder.

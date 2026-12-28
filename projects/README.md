@@ -1,3 +1,4 @@
-# Beispielprojekte
+# Projekte
 
-Hier werden später importierbare Greenfoot-Beispielprojekte abgelegt. Das vorhandene Planet-Projekt im Repository bleibt bis zur Prüfung seiner vollständigen Ressourcen und Lizenzangaben an seinem bisherigen Ort.
+- `examples/`: eigene Beispielprojekte, die die IDE anbietet. `examples/index.json` listet jedes Projekt mit allen Dateien auf. Neue Beispiele dort eintragen.
+- `planet/`: Platz für das Planet-Material aus dem Schulbuch, nur auf dem eigenen Rechner. Siehe [planet/README.md](planet/README.md).

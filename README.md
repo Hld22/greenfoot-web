@@ -1,26 +1,47 @@
 # Greenfoot Web
 
-Browserbasierte, kostenlose Lernumgebung für Greenfoot-Projekte. Zielplattformen: Windows, macOS und iPad; Bereitstellung zunächst statisch über GitHub Pages.
+Greenfoot im Browser, ohne Installation: Projekte öffnen, Java schreiben, übersetzen und auf der originalen Greenfoot-Engine laufen lassen. Alles passiert auf dem eigenen Gerät, es gibt keinen Server und kein Konto.
 
-## Entwicklungsstand
+**Starten:** `app/ide/` auf GitHub Pages, oder lokal mit `npm start` und dann <http://localhost:8080/app/ide/>.
 
-- **Probe 4:** CheerpJ 5.1 / Java 11 startet den originalen Greenfoot-Simulations-Probe. Im Browser wurde Exit-Code 0 und die erwartete Konsolenausgabe bestätigt.
-- **Probe 5:** Java-zu-JavaScript-Brücke bewegt einen Demonstrations-Actor auf einem Canvas. Erfolgreich im Browser getestet.
-- **Noch nicht umgesetzt:** vollständige Greenfoot-Welt mit originalen Actors, Java-Editor, Kompilierung von Schülerprojekten und ZIP-Import.
+## Was geht
 
-## Einstieg
+- Projekte als ZIP oder GFAR öffnen und als ZIP speichern, das sich wieder in Greenfoot öffnen lässt. Alte Projekte behalten ihre Zeichenkodierung (windows-1252).
+- Automatisches Speichern im Browser.
+- Java-Editor mit Fehlermarkierung und deutschen Erklärungen zu häufigen Fehlern.
+- Start, Pause, Act, Reset und Tempo. Reset funktioniert auch bei Endlosschleifen, Pause auch mitten in `act()`.
+- Objekte platzieren, verschieben, untersuchen, entfernen und ihre Methoden aufrufen. „Welt speichern“ schreibt das Ergebnis in `prepare()`.
+- Tastatur, Maus, Touch, Bildschirmtasten, `Greenfoot.ask()` und Klänge.
 
-- [Anwendungs- und Integrationsübersicht](app/README.md)
-- [Probe 4 – Original-Simulation](variant-a-build/probe4-site/)
-- [Probe 5 – Browser-Brücke](variant-a-build/probe5-site/)
-- [Architekturplan](docs/ARCHITECTURE.md)
+**Bedienung am Tablet:** langes Drücken öffnet das Objektmenü, „Tasten“ blendet Pfeiltasten, Leertaste und Enter ein.
 
-## Architekturprinzip
+## Grenzen
 
-Variante A bleibt das Ziel: den originalen Greenfoot-Kern so weit wie möglich wiederverwenden und nur Plattform-, Render- und Eingabeanbindung für den Browser ersetzen. Probe 5 ist derzeit nur ein isolierter Brückentest und darf nicht als bereits integrierte Greenfoot-Engine verstanden werden.
+- Beim ersten Start lädt CheerpJ die Java-Laufzeit aus dem Internet. Ohne Internet startet kein Programm.
+- Kein Stride, kein Mikrofon, kein MIDI, keine Greenfoot-Galerie (`UserInfo`).
+- Rekursion endet nach 3000 Aufrufen mit `StackOverflowError`, auf dem Desktop erst später.
+- Der Browser kann gespeicherte Projekte löschen, zum Beispiel beim Leeren der Websitedaten. Wichtige Projekte als ZIP speichern.
 
-## Lizenz
+## Entwicklung
 
-Greenfoot-Quellcode und enthaltene Komponenten behalten ihre jeweiligen ursprünglichen Lizenz- und Copyright-Hinweise. Vor einer Verteilung sind die Lizenztexte und die Greenfoot GPL v2 + Classpath Exception zu beachten.
+Benötigt werden Node.js 22 und ein JDK ab Version 17.
+
+```sh
+npm ci
+npm start                # lokaler Server
+npm run build            # Editor-Bibliotheken und Java-Laufzeit neu bauen
+npx playwright install   # einmalig: Testbrowser
+npm test                 # Tests in Chromium, Firefox und WebKit (Safari)
+```
+
+Nach Änderungen unter `java/` oder `tools/vendor.js` bauen und die Dateien in `app/runtime/` und `app/vendor/` mit einchecken, denn GitHub Pages baut nichts.
+
+Mehr dazu: [Architektur](docs/ARCHITECTURE.md), [Tests](tests/README.md), [Beispielprojekte](projects/README.md).
+
+## Lizenzen
+
+Die Engine stammt aus Greenfoot 3.7.1 (GPL v2 mit Classpath Exception). Alle Lizenztexte und Quellen stehen unter [licenses/](licenses/).
+
+Java im Browser: [Built with CheerpJ](https://cheerpj.com). Die kostenlose Community-Lizenz gilt für private Nutzung, Bildung zum Selbstlernen und nicht kommerzielle freie Software. Ob der Einsatz an einer Schule darunter fällt, sollte vorher beim Hersteller erfragt werden: <https://cheerpj.com/docs/licensing>.
 
 Copyright by Hauke Held
