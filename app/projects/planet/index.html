@@ -132,9 +132,22 @@
         cheerpOSAddStringFile('/str/imported-project/'+file.path,bytes);
       }
       if(!project.files.some(file=>file.path.split('/').pop().toLowerCase()==='project.greenfoot'))throw new Error('project.greenfoot fehlt im importierten Projekt.');
-      status.textContent='Projektdateien geladen ('+project.files.length+' Dateien). Starte '+project.worldClass+'…';
-      window.parent.postMessage({type:'greenfoot-status',message:'Java-Laufzeit startet '+project.worldClass+'…'},location.origin);
-      const classPath='/str/planet-browser-bootstrap.jar:/str/imported-project:/str/Planet_test.jar';
+      const sourceFiles=project.files.filter(file=>file.path.toLowerCase().endsWith('.java'));
+      if(sourceFiles.length===0)throw new Error('Keine Java-Quelldateien im Projekt gefunden.');
+      cheerpOSAddStringFile('/str/imported-project-classes/.greenfoot-web-output',new Uint8Array([0]));
+      const projectJars=project.files
+        .filter(file=>file.path.toLowerCase().endsWith('.jar'))
+        .map(file=>'/str/imported-project/'+file.path);
+      const compileClassPath=['/str/Planet_test.jar','/str/imported-project','/str/imported-project-classes',...projectJars].join(':');
+      const sourcePaths=sourceFiles.map(file=>'/str/imported-project/'+file.path);
+      status.textContent='Kompiliere '+sourceFiles.length+' Java-Dateien mit javac im Browser…';
+      window.parent.postMessage({type:'greenfoot-status',message:'Kompiliere '+sourceFiles.length+' Java-Dateien lokal im Browser…'},location.origin);
+      const compileArgs=['--release','11','-encoding','UTF-8','-proc:none','-d','/str/imported-project-classes','-classpath',compileClassPath,'-sourcepath','/str/imported-project',...sourcePaths];
+      const compileExit=await cheerpjRunMain('com.sun.tools.javac.Main','',...compileArgs);
+      if(compileExit!==0)throw new Error('Java-Kompilierung fehlgeschlagen (javac Exit-Code '+compileExit+'). Prüfe die Compiler-Ausgabe in der Browser-Konsole.');
+      status.textContent='Kompilierung erfolgreich. Starte '+project.worldClass+'…';
+      window.parent.postMessage({type:'greenfoot-status',message:'Kompilierung erfolgreich. Starte '+project.worldClass+'…'},location.origin);
+      const classPath='/str/planet-browser-bootstrap.jar:/str/imported-project-classes:/str/imported-project:/str/Planet_test.jar:'+projectJars.join(':');
       const exitCode=await cheerpjRunMain('PlanetBrowserBootstrap',classPath,project.worldClass);
       runtimeReady=false;controls.forEach(control=>control.disabled=true);
       status.textContent+='\\nJava-Bootstrap beendet. Exit-Code: '+exitCode;
