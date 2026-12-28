@@ -90,7 +90,7 @@
       status.textContent='Bildübertragung fehlgeschlagen: '+(error?.stack||error);
     }
   }
-  const artifactBase='https://raw.githubusercontent.com/Hld22/greenfoot-web/f50881c4c37fd241862ca95d40eface8b3cbd0f7';
+  const artifactBase='https://raw.githubusercontent.com/Hld22/greenfoot-web/main';
   async function loadJarIntoMemory(relativePath,memoryPath,label){
     const response=await fetch(artifactBase+relativePath,{cache:'force-cache'});
     if(!response.ok)throw new Error(label+' konnte nicht geladen werden (HTTP '+response.status+').');
@@ -124,21 +124,26 @@
         loadJarIntoMemory('/poc/Planet_test.jar','/str/Planet_test.jar','Greenfoot-Laufzeit')
       ]);
       let totalBytes=0;
-      for(const file of project.files){
+      const sourceFiles=project.files.filter(file=>file.path.toLowerCase().endsWith('.java'));
+      if(sourceFiles.length===0)throw new Error('Keine Java-Quelldateien im Projekt gefunden.');
+      if(!project.files.some(file=>file.path.split('/').pop().toLowerCase()==='project.greenfoot'))throw new Error('project.greenfoot fehlt im importierten Projekt.');
+      const extractArgs=['--extract-project'];
+      project.files.forEach((file,index)=>{
         if(typeof file.path!=='string'||file.path.startsWith('/')||file.path.split('/').includes('..'))throw new Error('Unsicherer Projektpfad: '+file.path);
         const bytes=new Uint8Array(file.bytes);
         totalBytes+=bytes.byteLength;
         if(totalBytes>50*1024*1024)throw new Error('Projektdateien überschreiten 50 MB.');
-        cheerpOSAddStringFile('/str/imported-project/'+file.path,bytes);
-      }
-      if(!project.files.some(file=>file.path.split('/').pop().toLowerCase()==='project.greenfoot'))throw new Error('project.greenfoot fehlt im importierten Projekt.');
-      const sourceFiles=project.files.filter(file=>file.path.toLowerCase().endsWith('.java'));
-      if(sourceFiles.length===0)throw new Error('Keine Java-Quelldateien im Projekt gefunden.');
-      cheerpOSAddStringFile('/str/imported-project-classes/.greenfoot-web-output',new Uint8Array([0]));
+        const flatPath='/str/greenfoot-import-'+index;
+        cheerpOSAddStringFile(flatPath,bytes);
+        extractArgs.push(flatPath,file.path);
+      });
+      status.textContent='Lege Projektdateien und Unterordner im Java-Dateisystem an…';
+      const extractExit=await cheerpjRunMain('PlanetBrowserBootstrap','/str/planet-browser-bootstrap.jar',...extractArgs);
+      if(extractExit!==0)throw new Error('Projektdateien konnten nicht in das Java-Dateisystem übernommen werden (Exit-Code '+extractExit+').');
       const projectJars=project.files
         .filter(file=>file.path.toLowerCase().endsWith('.jar'))
-        .map(file=>'/str/imported-project/'+file.path);
-      const compileClassPath=['/str/Planet_test.jar','/str/imported-project','/str/imported-project-classes',...projectJars].join(':');
+        .map(file=>'/files/greenfoot-import/'+file.path);
+      const compileClassPath=['/str/Planet_test.jar','/files/greenfoot-import','/files/greenfoot-classes',...projectJars].join(':');
       const sourcePaths=sourceFiles.map(file=>'/str/imported-project/'+file.path);
       status.textContent='Kompiliere '+sourceFiles.length+' Java-Dateien mit javac im Browser…';
       window.parent.postMessage({type:'greenfoot-status',message:'Kompiliere '+sourceFiles.length+' Java-Dateien lokal im Browser…'},location.origin);
@@ -147,7 +152,7 @@
       if(compileExit!==0)throw new Error('Java-Kompilierung fehlgeschlagen (javac Exit-Code '+compileExit+'). Prüfe die Compiler-Ausgabe in der Browser-Konsole.');
       status.textContent='Kompilierung erfolgreich. Starte '+project.worldClass+'…';
       window.parent.postMessage({type:'greenfoot-status',message:'Kompilierung erfolgreich. Starte '+project.worldClass+'…'},location.origin);
-      const classPath='/str/planet-browser-bootstrap.jar:/str/imported-project-classes:/str/imported-project:/str/Planet_test.jar:'+projectJars.join(':');
+      const classPath='/str/planet-browser-bootstrap.jar:/files/greenfoot-classes:/files/greenfoot-import:/str/Planet_test.jar:'+projectJars.join(':');
       const exitCode=await cheerpjRunMain('PlanetBrowserBootstrap',classPath,project.worldClass);
       runtimeReady=false;controls.forEach(control=>control.disabled=true);
       status.textContent+='\\nJava-Bootstrap beendet. Exit-Code: '+exitCode;
