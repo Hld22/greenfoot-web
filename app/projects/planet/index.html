@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Greenfoot Web – Planet Starttest</title>
+  <title>Greenfoot Web – Planet</title>
   <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
   <style>
     :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
-    body{max-width:1000px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+    body{margin:0;padding:12px;line-height:1.4;background:#101820}
     #status{padding:1rem;border:1px solid #52616b;border-radius:9px;background:#263640;overflow-wrap:anywhere;white-space:pre-wrap}
-    #display{min-height:180px;overflow:auto;border:1px solid #52616b;border-radius:9px;background:#17191c;display:flex;align-items:flex-start;justify-content:center}
-    #world{display:block;max-width:100%;height:auto;image-rendering:auto}
+    #display{min-height:180px;overflow:auto;border:1px solid #52616b;border-radius:9px;background:#17191c;display:flex;align-items:flex-start;justify-content:center;padding:8px}
+    #world{display:block;max-width:none;height:auto;image-rendering:auto;flex:0 0 auto}
     button{font:inherit;padding:.65rem 1rem;border-radius:8px;cursor:pointer}
     button:disabled{opacity:.5;cursor:wait}
     .controls{display:flex;flex-wrap:wrap;gap:.55rem;margin:1rem 0}
@@ -18,10 +18,7 @@
   </style>
 </head>
 <body>
-  <h1>Greenfoot Web – Planet</h1>
-  <p>Starttest für das vorhandene Planet-Testpaket. Greenfoot wird mit seiner echten Simulation initialisiert; die Welt wird über einen Browser-Canvas dargestellt.</p>
-  <p class="warning"><strong>Hinweis:</strong> Dies ist weiterhin ein technischer Starttest, noch kein vollständiger Projektimport oder Editor.</p>
-  <p><button id="launch">Planet-Test starten</button></p>
+  <div class="controls" aria-label="Planet-Simulation"><button id="launch">Planet starten</button></div>
   <div class="controls" aria-label="Greenfoot-Simulationssteuerung">
     <button id="start" disabled>Start</button>
     <button id="pause" disabled>Pause</button>
@@ -30,7 +27,6 @@
   </div>
   <p id="status">Bereit. Klicke auf „Planet-Test starten“.</p>
   <div id="display"><canvas id="world" hidden></canvas></div>
-  <p><a href="../">Zur Projektübersicht</a> · <a href="../../bridge/">Zur Actor-Bridge</a></p>
 <script type="module">
   const status=document.getElementById('status');
   const display=document.getElementById('display');
@@ -41,6 +37,9 @@
   let runtimeReady=false;
   const commandQueue=[];
   const controls=['start','pause','act','reset'].map(id=>document.getElementById(id));
+  let stageScale=1;
+  function applyStageScale(){if(canvas.width)canvas.style.width=Math.round(canvas.width*stageScale)+'px';}
+  window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent)return;if(event.data?.type==='greenfoot-stage-scale'){const scale=Number(event.data.scale);if(Number.isFinite(scale)){stageScale=Math.max(.5,Math.min(1.5,scale));applyStageScale();}}});
   function sendCommand(command,label){
     if(!runtimeReady){status.textContent='Greenfoot-Steuerung ist noch nicht bereit.';return;}
     commandQueue.push(command);
@@ -79,7 +78,7 @@
       const bytes=new Uint8Array(binary.length);
       for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
       const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
-      canvas.width=bitmap.width;canvas.height=bitmap.height;
+      canvas.width=bitmap.width;canvas.height=bitmap.height;applyStageScale();
       context.clearRect(0,0,canvas.width,canvas.height);
       context.drawImage(bitmap,0,0);
       bitmap.close();
