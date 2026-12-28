@@ -1,0 +1,19 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+html, body { height: 100%; margin: 0; background: transparent; }
+body { display: flex; flex-direction: column; color: #333; }
+@media (prefers-color-scheme: dark) { body { color: #ddd; } }
+[hidden] { display: none !important; }
+#stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; }
+#world { max-width: 100%; max-height: 100%; outline: none; box-shadow: 0 0 0 1px #0004; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#world:focus-visible { box-shadow: 0 0 0 2px #3a8a55; }
+#world.placing { cursor: copy; }
+#placeholder { max-width: 34em; text-align: center; line-height: 1.5; white-space: pre-line; }
+#pad { display: flex; gap: 6px; justify-content: center; align-items: center; padding: 6px; }
+#pad[hidden] { display: none; }
+#pad span { display: flex; flex-direction: column; gap: 4px; }
+#pad button { font: inherit; min-width: 52px; min-height: 40px; border-radius: 8px; border: 1px solid #8886; background: #8883; color: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+#pad .wide { min-width: 110px; }
+#ask { position: fixed; inset: auto 12px 12px; padding: 12px; border-radius: 10px; background: Canvas; color: CanvasText; box-shadow: 0 2px 20px #0006; }
+#ask div { display: flex; gap: 8px; margin-top: 8px; }
+#ask input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; }
+#ask button { font: inherit; padding: 6px 14px; }

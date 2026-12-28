@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenfoot-Welt</title>
+  <link rel="stylesheet" href="runtime.css">
+  <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="world" width="600" height="400" tabindex="0" hidden aria-label="Greenfoot-Welt"></canvas>
+    <p id="placeholder" role="status"></p>
+  </div>
+  <div id="pad" hidden aria-label="Bildschirmtasten">
+    <button data-key="ArrowLeft" aria-label="Pfeil links">◀</button>
+    <span>
+      <button data-key="ArrowUp" aria-label="Pfeil hoch">▲</button>
+      <button data-key="ArrowDown" aria-label="Pfeil runter">▼</button>
+    </span>
+    <button data-key="ArrowRight" aria-label="Pfeil rechts">▶</button>
+    <button data-key=" " class="wide">Leertaste</button>
+    <button data-key="Enter">Enter</button>
+  </div>
+  <form id="ask" hidden>
+    <label for="answer" id="question"></label>
+    <div><input id="answer" autocomplete="off" autocapitalize="off"><button>OK</button></div>
+  </form>
+  <script type="module" src="runtime.js"></script>
+</body>
+</html>
