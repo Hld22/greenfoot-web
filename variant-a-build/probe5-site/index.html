@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenfoot Web – Probe 5: Browser-Welt</title>
+  <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { max-width: 980px; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.45; background: #111; color: #eee; }
+    .panel { border: 1px solid #555; border-radius: 12px; padding: 1rem; margin: 1rem 0; }
+    button { font: inherit; padding: .65rem 1rem; border-radius: 8px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #status { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 2.8em; }
+    canvas { display: block; width: 100%; max-width: 800px; height: auto; aspect-ratio: 800 / 400; background: #202b35; border: 1px solid #64748b; border-radius: 8px; }
+    .muted { opacity: .75; font-size: .92rem; }
+    .ok { color: #8fe3a1; }
+  </style>
+</head>
+<body>
+  <h1>Greenfoot Web – Probe 5</h1>
+  <p>Java steuert einen Actor in einer sichtbaren Browser-Welt. Dies ist zunächst ein Integrations-Prototyp für die JavaScript-Brücke, noch nicht die vollständige Greenfoot-Engine.</p>
+  <section class="panel">
+    <p><strong>Status</strong></p>
+    <div id="status">Bereit. Starte den Java-zu-Browser-Test.</div>
+    <p><button id="run">Probe 5 starten</button></p>
+    <canvas id="world" width="800" height="400" aria-label="Testwelt mit Java-gesteuertem Actor"></canvas>
+    <p class="muted">Raster: 10 × 10 Zellen. Der gelbe Actor wird von Java positioniert und von JavaScript gezeichnet.</p>
+  </section>
+  <p class="muted">Erfolgskriterium: Java-Konsole zeigt JAVA_BROWSER_BRIDGE=OK; frames=9; completed=true und der Actor bewegt sich sichtbar von links nach rechts.</p>
+<script type="module">
+  const statusEl = document.getElementById('status');
+  const button = document.getElementById('run');
+  const canvas = document.getElementById('world');
+  const ctx = canvas.getContext('2d');
+  const cell = 40;
+
+  function drawWorld() {
+    ctx.fillStyle = '#202b35';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = 'rgba(190,210,225,.18)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= canvas.width; x += cell) {
+      ctx.beginPath(); ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, canvas.height); ctx.stroke();
+    }
+    for (let y = 0; y <= canvas.height; y += cell) {
+      ctx.beginPath(); ctx.moveTo(0, y + .5); ctx.lineTo(canvas.width, y + .5); ctx.stroke();
+    }
+  }
+  function drawActor(x, y, frame) {
+    drawWorld();
+    const cx = x * cell + cell / 2;
+    const cy = y * cell + cell / 2;
+    ctx.save();
+    ctx.shadowColor = '#facc15'; ctx.shadowBlur = 18;
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#111827'; ctx.font = 'bold 12px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(frame), cx, cy);
+  }
+  drawWorld();
+
+  // CheerpJ maps Java native methods to these JavaScript functions.
+  async function Java_variant_probe5_BrowserBridge_renderActor(_lib, x, y, frame) {
+    drawActor(Number(x), Number(y), Number(frame));
+    statusEl.textContent = `Java bewegt Actor: Zelle (${x}, ${y}), Frame ${frame}/8`;
+  }
+  async function Java_variant_probe5_BrowserBridge_publishStatus(_lib, message) {
+    statusEl.textContent = String(message);
+  }
+
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    statusEl.textContent = 'CheerpJ 5.1 wird initialisiert (Java 11)…';
+    drawWorld();
+    try {
+      await cheerpjInit({
+        version: 11,
+        status: 'default',
+        natives: {
+          Java_variant_probe5_BrowserBridge_renderActor,
+          Java_variant_probe5_BrowserBridge_publishStatus
+        }
+      });
+      statusEl.textContent = 'Java-Laufzeit bereit. Starte Java-Actor …';
+      const exitCode = await cheerpjRunMain(
+        'variant.probe5.BrowserBridge',
+        '/app/greenfoot-web/variant-a-build/probe5-site/lib/greenfoot-web-probe5.jar'
+      );
+      statusEl.textContent += `\nJava-Prozess beendet. Exit-Code: ${exitCode}`;
+      statusEl.className = exitCode === 0 ? 'ok' : '';
+      if (exitCode !== 0) statusEl.textContent += '\nPROBE FEHLGESCHLAGEN. Browser-Konsole prüfen.';
+    } catch (error) {
+      statusEl.textContent = 'FEHLER: ' + (error?.stack || error);
+      console.error(error);
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
