@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenfoot Web – Entwicklungsübersicht</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#111827;color:#e5e7eb}
+    body{max-width:980px;margin:2rem auto;padding:0 1rem;line-height:1.55}
+    header,section{border:1px solid #475569;border-radius:12px;padding:1.2rem;margin:1rem 0;background:#1f2937}
+    a{color:#93c5fd} .status{color:#86efac;font-weight:600} .muted{color:#cbd5e1}
+    .links{display:flex;flex-wrap:wrap;gap:1rem}
+    .links a{display:inline-block;padding:.65rem .9rem;border:1px solid #64748b;border-radius:8px;text-decoration:none}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Greenfoot Web</h1>
+  <p>Gemeinsamer Einstiegspunkt für die browserbasierte Greenfoot-Entwicklung.</p>
+  <p class="status">Integrationsgerüst angelegt – keine vollständige IDE.</p>
+</header>
+<section>
+  <h2>Bestätigte technische Referenzen</h2>
+  <div class="links">
+    <a href="../variant-a-build/probe4-site/">Probe 4 – Java 11 / Original-Simulation</a>
+    <a href="../variant-a-build/probe5-site/">Probe 5 – JavaScript-Brücke / Canvas</a>
+  </div>
+  <p class="muted">Die beiden Probes laufen weiterhin getrennt. Ihre Funktionen sind noch nicht zu einer Greenfoot-Engine verschmolzen.</p>
+</section>
+<section>
+  <h2>Nächster Integrationsschritt</h2>
+  <p>Die JavaScript-Brücke aus Probe 5 wird durch eine echte Adapter-Schnittstelle für den originalen Greenfoot-Kern ersetzt. Als erster Nachweis muss ein originaler Actor aus einer originalen World über diese Schnittstelle gezeichnet und bewegt werden.</p>
+  <p><a href="../docs/ARCHITECTURE.md">Architektur- und Integrationsplan lesen</a></p>
+</section>
+</body>
+</html>
