@@ -28,7 +28,7 @@
     .CodeMirror-gutters{background:#1d2933;border-right:1px solid #354653}.CodeMirror-linenumber{color:#718493}
     .cm-s-default .cm-keyword{color:#c792ea}.cm-s-default .cm-atom,.cm-s-default .cm-number{color:#f78c6c}.cm-s-default .cm-def{color:#82aaff}.cm-s-default .cm-variable-3{color:#ffcb6b}.cm-s-default .cm-string{color:#c3e88d}.cm-s-default .cm-comment{color:#8296a5}.cm-s-default .cm-operator{color:#89ddff}
     .CodeMirror-hints{background:#243440;color:#e8edf2;border:1px solid #526574}.CodeMirror-hint{color:#e8edf2}li.CodeMirror-hint-active{background:#39764d;color:#fff}
-    .world-frame{border:0;width:100%;height:100%;min-height:540px;background:#101820}.world-panel{min-height:0}.world-wrap{flex:1;min-height:0}
+    .world-frame{border:0;width:100%;height:100%;min-height:540px;background:#101820}.world-panel{min-height:0}.world-wrap{flex:1;min-height:0;overflow:auto}.world-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.stage-zoom{display:flex;align-items:center;gap:7px;color:#bdcbd5;font-size:11px;font-weight:500;white-space:nowrap}.stage-zoom input{width:105px;accent-color:#70b98a}.stage-zoom output{min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
     footer{padding:7px 12px;background:#202c37;color:#aebbc5;font-size:11px;border-top:1px solid #40505e}
     .hidden{display:none!important}.status-error{color:#ffb4a9}.status-ok{color:#a7e4b7}
     body{background:#111a23}
@@ -43,9 +43,9 @@
     .files{padding:9px;line-height:1.55}
     .tree-item{padding:5px 8px}
     .tree-section{margin:5px 0;border:1px solid #344653;border-radius:7px;background:#17212a;overflow:hidden}
-    .tree-section>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:8px 9px;color:#d4dee5;font-size:12px;font-weight:650}
+    .tree-section>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:9px 10px;color:#e5edf2;font-size:12px;font-weight:700;user-select:none;outline-offset:-2px}.tree-section>summary:hover{background:#263844}.tree-section>summary:focus-visible{outline:2px solid #8fc7ff}.tree-section>summary::marker{content:''}
     .tree-section>summary::-webkit-details-marker{display:none}
-    .tree-section>summary::before{content:'▸';color:#91a5b4;transition:transform .12s}
+    .tree-section>summary::before{content:'▶';font-size:10px;color:#a9bdca;transition:transform .12s}
     .tree-section[open]>summary::before{transform:rotate(90deg)}
     .tree-count{margin-left:auto;color:#91a5b4;font-size:11px;font-weight:500}
     .tree-children{padding:2px 5px 6px 12px}
@@ -90,7 +90,7 @@
       <textarea id="sourceView" spellcheck="false" placeholder="Wähle links eine Java-Datei aus."></textarea>
     </section>
     <section class="world-panel" aria-label="Greenfoot-Welt">
-      <div class="panel-title">Welt · Planet-Demo</div>
+      <div class="panel-title world-head"><span>Welt · Planet-Demo</span><label class="stage-zoom" for="stageZoom">Bühne <input id="stageZoom" type="range" min="50" max="150" step="5" value="100"><output id="stageZoomValue">100&nbsp;%</output></label></div>
       <div class="world-wrap"><iframe class="world-frame" src="../projects/planet/" title="Planet Greenfoot-Simulation"></iframe></div>
     </section>
   </main>
@@ -98,6 +98,9 @@
 <script>
 (() => {
   const frame=document.querySelector('.world-frame');
+  const stageZoom=document.getElementById('stageZoom');
+  const stageZoomValue=document.getElementById('stageZoomValue');
+  stageZoom.addEventListener('input',()=>{stageZoomValue.textContent=stageZoom.value+' %';frame.contentWindow.postMessage({type:'greenfoot-stage-scale',scale:Number(stageZoom.value)/100},location.origin);});
   const loadButton=document.getElementById('loadPlanet');
   const status=document.getElementById('toolbarStatus');
   const controls=['start','pause','act','reset'].map(id=>document.getElementById(id));
@@ -266,7 +269,7 @@
       const summary=document.createElement('summary');
       const name=document.createElement('span');name.textContent=icon+' '+title;
       const count=document.createElement('span');count.className='tree-count';count.textContent=String(items.length);
-      summary.append(name,count);section.appendChild(summary);
+      summary.setAttribute('aria-label',title+' ein- oder ausklappen');summary.append(name,count);section.appendChild(summary);
       const children=document.createElement('div');children.className='tree-children';
       if(!items.length){
         const empty=document.createElement('div');empty.className='tree-empty';empty.textContent='Keine Dateien';children.appendChild(empty);
