@@ -72,7 +72,7 @@
     <label class="upload-label" for="projectZip">Greenfoot-ZIP öffnen</label>
     <input id="projectZip" class="hidden" type="file" accept=".zip,application/zip">
     <button id="loadPlanet" class="primary">▶ Planet-Demo laden</button>
-    <button id="runImported" disabled>▶ Importiertes Projekt starten</button>
+    <button id="runImported" disabled>▶ Projekt kompilieren & starten</button>
     <button id="start" disabled>▶ Start</button>
     <button id="pause" disabled>Ⅱ Pause</button><button id="act" disabled>Act</button><button id="reset" disabled>↻ Reset</button>
     <button id="saveFile" disabled>💾 Datei speichern</button>
@@ -95,7 +95,7 @@
       <div class="world-wrap"><iframe class="world-frame" src="../projects/planet/" title="Planet Greenfoot-Simulation"></iframe></div>
     </section>
   </main>
-  <footer>Projektdateien bleiben lokal im Browser. Ausführung importierter Projekte benötigt bereits kompilierte .class-Dateien; Java-Änderungen werden noch nicht kompiliert.</footer>
+  <footer>Projektdateien bleiben lokal im Browser. Java-Projekte werden vor dem Start lokal im Browser mit javac kompiliert.</footer>
 <script>
 (() => {
   const frame=document.querySelector('.world-frame');
@@ -342,12 +342,11 @@
     importedFiles=files;selectedPath='';projectRoot=root;
     importedWorldClass=findWorldClass(files);
     const compiledCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.class')).length;
-    const worldClassFile=importedWorldClass?importedWorldClass.replace(/\./g,'/')+'.class':'';
-    const worldBytecodeExists=[...files.keys()].some(path=>path.slice(root.length)===worldClassFile);
-    runImportedButton.disabled=!(compiledCount>0&&importedWorldClass&&worldBytecodeExists);
+    const javaSourceCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.java')).length;
+    runImportedButton.disabled=!importedWorldClass||javaSourceCount===0;
     runImportedButton.title=runImportedButton.disabled
-      ?'Benötigt die kompilierte .class-Datei der erkannten World-Klasse sowie weitere Projektklassen.'
-      :'Startet die importierten kompilierten Klassen im Browser.';
+      ?'Benötigt mindestens eine Java-World-Klasse, die greenfoot.World erweitert.'
+      :'Kompiliert alle Java-Dateien mit javac im Browser und startet anschließend die erkannte World-Klasse.';
     projectFileName=(file.name.toLowerCase().endsWith('.zip')?file.name.slice(0,-4):file.name)+'-bearbeitet.zip';
     downloadProjectButton.disabled=false;
     const javaCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.java')).length;
@@ -355,7 +354,7 @@
     const displayRoot=root.endsWith('/')?root.slice(0,-1):root;
     const zipName=file.name.toLowerCase().endsWith('.zip')?file.name.slice(0,-4):file.name;
     projectName.textContent='Projekt: '+(root?displayRoot:zipName);
-    projectInfo.textContent='Importiert: '+files.size+' Dateien · '+javaCount+' Java-Dateien · '+resourceCount+' weitere Dateien · '+compiledCount+' kompilierte Klassen. '+(runImportedButton.disabled?'Zum Ausführen werden .class-Dateien und eine erkannte World-Klasse benötigt.':'World-Klasse erkannt: '+importedWorldClass+'. Die vorhandenen .class-Dateien können gestartet werden; Änderungen am Java-Quelltext werden dabei noch nicht neu kompiliert.');
+    projectInfo.textContent='Importiert: '+files.size+' Dateien · '+javaCount+' Java-Dateien · '+resourceCount+' weitere Dateien · '+compiledCount+' vorhandene .class-Dateien. '+(runImportedButton.disabled?'Zum Starten wird eine Java-Klasse benötigt, die greenfoot.World erweitert.':'World-Klasse erkannt: '+importedWorldClass+'. Alle Java-Dateien werden vor jedem Start im Browser neu kompiliert; vorhandene .class-Dateien sind dafür nicht erforderlich.');
     renderTree(root);
     setStatus('Projekt importiert: '+javaCount+' Java-Dateien, '+resourceCount+' weitere Dateien.','ok');
   }
@@ -371,11 +370,12 @@
         const copy=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
         payload.push({path:relative,bytes:copy});
       }
-      if(!payload.some(file=>file.path.toLowerCase().endsWith('.class'))){
-        setStatus('Keine kompilierten .class-Dateien im Projekt gefunden.','error');return;
+      const javaSourceCount=payload.filter(file=>file.path.toLowerCase().endsWith('.java')).length;
+      if(javaSourceCount===0){
+        setStatus('Keine Java-Quelldateien zum Kompilieren gefunden.','error');return;
       }
       runImportedButton.disabled=true;
-      setStatus('Übertrage '+payload.length+' Projektdateien an die Java-Laufzeit…');
+      setStatus('Übertrage '+payload.length+' Projektdateien zur Java-Laufzeit und zum Compiler…');
       frame.contentWindow.postMessage({type:'greenfoot-run-imported-project',worldClass:importedWorldClass,files:payload},location.origin);
     }catch(error){runImportedButton.disabled=false;setStatus('Projekt konnte nicht vorbereitet werden: '+(error.message||error),'error');}
   });
