@@ -1,9 +1,7 @@
 node_modules/
 test-results/
 playwright-report/
-app/bridge/build/
 
 # Planet textbook material (Westermann, ISBN 978-3-14-037126-1): local use only
 /projects/planet/*
 !/projects/planet/README.md
-!/projects/planet/project.json
