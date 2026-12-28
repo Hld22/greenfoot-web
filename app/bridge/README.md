@@ -1,39 +1,24 @@
-# Greenfoot Web – erste Actor-Bridge-Integration
+# Greenfoot Web – Simulation controls
 
-## Ziel dieses Schritts
+## Implementiert in diesem Prototyp
 
-Diese Integration verbindet den vorhandenen Probe-4-Greenfoot-Kern mit der JavaScript-Native-Bridge aus Probe 5:
+- Echter `greenfoot.Actor` und echte `greenfoot.World`.
+- Originaler Greenfoot-`Simulation`-Thread, verbunden über `WorldHandler`.
+- Browser-Steuerung über eine JavaScript-Native-Bridge, die ein Java-Steuerthread abfragt.
+- **Start** löst `Simulation.setPaused(false)` aus.
+- **Pause** löst `Simulation.setPaused(true)` aus.
+- **Act** fordert mit `Simulation.runOnce()` genau einen Act-Zyklus an.
+- **Reset** installiert eine neue Greenfoot-Welt und lässt die Simulation pausiert.
 
-- `GreenfootBridgeActor` erbt von `greenfoot.Actor`.
-- Die Bewegung erfolgt über die originale Greenfoot-Methode `move(1)`.
-- `GreenfootBridgeWorld` erbt von `greenfoot.World`.
-- Die Java-Simulation aus Probe 4 führt den Actor-`act()`-Zyklus aus.
-- Die tatsächlichen Actor-Koordinaten werden über `BrowserRenderer` an JavaScript gemeldet.
+## Build und Prüfung
 
-## Build
+GitHub Actions kompiliert den Adapter gegen den bereits getesteten Probe-4-Kern und legt die kombinierte JAR im Feature-Branch ab.
 
-Voraussetzung: JDK 11 oder neuer.
+Ein erfolgreicher Java-Build bestätigt noch nicht die Browser-Laufzeit. Alle vier Bedienelemente müssen anschließend manuell auf GitHub Pages getestet werden.
 
-Im Repository-Root ausführen:
+## Einschränkungen
 
-```bash
-bash app/bridge/build.sh
-```
-
-Das Skript verwendet `variant-a-build/probe4-site/lib/greenfoot-probe.jar` als Basis und ergänzt die Bridge-Klassen. Es verändert die Probe-4-JAR nicht.
-
-## Browser-Test
-
-Die Seite liegt unter `app/bridge/index.html`. Für den Test muss zuvor die integrierte JAR erzeugt und unter `app/bridge/lib/greenfoot-web-runtime.jar` veröffentlicht sein.
-
-Erwartete Java-Konsolenausgabe:
-
-```text
-ORIGINAL_GREENFOOT_ACTOR_BRIDGE=5->6; actCount=1; completed=true; threadAlive=false
-```
-
-Die Browser-Welt muss den Actor zuerst bei (5,5) und anschließend bei (6,5) anzeigen.
-
-## Status und Einschränkung
-
-Der Quellcode für die Integration ist angelegt. Der GitHub-Actions-Build ist inzwischen erfolgreich durchgelaufen. Die kombinierte JAR wurde erzeugt und im Integrations-Branch abgelegt. Der CheerpJ-Browserlauf ist noch nicht verifiziert. Der Probe-4-Kern verwendet weiterhin seine bisherigen Browser-neutralen Stubs. Das ist ein erster echter Actor-/World-Bridge-Test, noch keine vollständige Greenfoot-Oberfläche oder GreenfootImage-Unterstützung.
+- Actors werden weiterhin als gelbe Canvas-Kreise gezeichnet; originales `GreenfootImage`-Rendering fehlt.
+- Es gibt nur einen Demonstrations-Actor, keine beliebigen Schülerprojekte.
+- Editor, Schülercode-Kompilierung, ZIP-Import sowie Tastatur-/Mausadapter fehlen.
+- Der Java-Steuerthread fragt Browserbefehle in kurzen Intervallen ab; Responsivität und Thread-Verhalten müssen im Browser validiert werden.

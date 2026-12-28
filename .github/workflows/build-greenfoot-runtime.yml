@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - integration/greenfoot-web-structure
+      - feature/simulation-controls
     paths:
       - 'app/bridge/**'
       - 'variant-a-build/probe4-site/lib/greenfoot-probe.jar'
@@ -26,7 +27,7 @@ jobs:
           java-version: '21'
       - name: Build integrated runtime
         run: bash app/bridge/build.sh
-      - name: Commit generated runtime to integration branch
+      - name: Commit generated runtime to current feature branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -8,22 +8,15 @@ import greenfoot.core.Simulation;
 import greenfoot.core.WorldHandler;
 import greenfoot.platforms.ActorDelegate;
 import greenfoot.platforms.WorldHandlerDelegate;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
-/**
- * Starts the original Greenfoot Simulation with a real Actor/World and
- * reports the Actor's actual coordinates through the CheerpJ native bridge.
- */
+/** Browser controls for the original Greenfoot Simulation thread. */
 public final class GreenfootBridgeLauncher {
-    private static final CountDownLatch ACTED = new CountDownLatch(1);
-    private static volatile int actCount;
+    private static final int START=1, PAUSE=2, ACT_ONCE=3, RESET=4;
 
     public static void main(String[] args) throws Exception {
         ActorVisitor.setDelegate(new ActorDelegate() {
             @Override public GreenfootImage getImage(String name) { return null; }
         });
-
         WorldHandler.initialise(new WorldHandlerDelegate() {
             @Override public void setWorld(World oldWorld, World newWorld) {}
             @Override public void instantiateNewWorld(String className, Runnable runIfError) {}
@@ -34,38 +27,63 @@ public final class GreenfootBridgeLauncher {
             @Override public void notifyStoppedWithError() {}
         });
 
-        WorldHandler handler = WorldHandler.getInstance();
+        WorldHandler handler=WorldHandler.getInstance();
         Simulation.initialize();
-        Simulation simulation = Simulation.getInstance();
+        Simulation simulation=Simulation.getInstance();
         simulation.attachWorldHandler(handler);
+        handler.setWorld(new GreenfootBridgeWorld(), false);
+        renderCurrentActor(handler.getWorld());
+        BrowserRenderer.publishStatus("BEREIT – Simulation pausiert. Start, Act oder Reset wählen.");
 
-        GreenfootBridgeWorld world = new GreenfootBridgeWorld();
-        GreenfootBridgeActor actor = world.getObjects(GreenfootBridgeActor.class).get(0);
-        int beforeX = actor.getX();
-        BrowserRenderer.renderActor(actor.getX(), actor.getY(), 0);
-
-        handler.setWorld(world, false);
-        simulation.runOnce();
-
-        boolean completed = ACTED.await(3, TimeUnit.SECONDS);
-        simulation.abort();
-        simulation.interrupt();
-        simulation.join(2000);
-
-        int afterX = actor.getX();
-        System.out.println("ORIGINAL_GREENFOOT_ACTOR_BRIDGE=" + beforeX + "->" + afterX
-            + "; actCount=" + actCount + "; completed=" + completed
-            + "; threadAlive=" + simulation.isAlive());
-
-        if (!completed || afterX != beforeX + 1 || actCount != 1 || simulation.isAlive()) {
-            throw new AssertionError("Original Greenfoot Actor bridge test failed");
-        }
-        BrowserRenderer.publishStatus("ORIGINAL_GREENFOOT_ACTOR_BRIDGE=OK; x="
-            + afterX + "; actCount=" + actCount);
+        Thread controls=new Thread(() -> controlLoop(simulation,handler),"BrowserControlBridge");
+        controls.setDaemon(false);
+        controls.start();
+        controls.join();
     }
 
-    static void actorActed() {
-        actCount++;
-        ACTED.countDown();
+    private static void controlLoop(Simulation simulation, WorldHandler handler) {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                switch (BrowserRenderer.pollCommand()) {
+                    case START:
+                        simulation.setPaused(false);
+                        BrowserRenderer.publishStatus("Simulation läuft.");
+                        break;
+                    case PAUSE:
+                        simulation.setPaused(true);
+                        BrowserRenderer.publishStatus("Pause angefordert.");
+                        break;
+                    case ACT_ONCE:
+                        simulation.setPaused(true);
+                        simulation.runOnce();
+                        BrowserRenderer.publishStatus("Einzelschritt angefordert.");
+                        break;
+                    case RESET:
+                        simulation.setPaused(true);
+                        handler.setWorld(new GreenfootBridgeWorld(), false);
+                        renderCurrentActor(handler.getWorld());
+                        BrowserRenderer.publishStatus("Welt zurückgesetzt. Simulation pausiert.");
+                        break;
+                    default:
+                        break;
+                }
+                Thread.sleep(30L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (Throwable t) {
+                t.printStackTrace();
+                BrowserRenderer.publishStatus("Java-Fehler: " + t.getClass().getSimpleName()
+                    + ": " + String.valueOf(t.getMessage()));
+            }
+        }
+    }
+
+    private static void renderCurrentActor(World world) {
+        if (world == null) return;
+        java.util.List<GreenfootBridgeActor> actors=world.getObjects(GreenfootBridgeActor.class);
+        if (!actors.isEmpty()) {
+            GreenfootBridgeActor actor=actors.get(0);
+            BrowserRenderer.renderActor(actor.getX(),actor.getY(),0);
+        }
     }
 }
