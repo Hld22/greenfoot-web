@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { stat } from "node:fs/promises";
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
@@ -22,6 +23,7 @@ try {
     "Actor-Klasse erkannt",
     "World-Klasse erkannt",
     "Binärdatei gespeichert",
+    "Java-Datei bearbeitet und gespeichert",
     "Datei außerhalb Szenario-Wurzel ignoriert"
   ];
   for (const label of expected) {
@@ -32,8 +34,16 @@ try {
   if (results.some(result => result.startsWith("FEHLER:") || result.startsWith("TESTABBRUCH:"))) {
     throw new Error("Der Browser-Selbsttest meldet mindestens einen Fehler.");
   }
+  const frame = page.frameLocator("#ide");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    frame.locator("#downloadProject").click()
+  ]);
+  const fileInfo = await stat(await download.path());
+  if (fileInfo.size <= 0) throw new Error("Der ZIP-Export ist leer.");
+  console.log("BESTANDEN: Projekt-ZIP exportiert (" + fileInfo.size + " Bytes).");
   if (failures.length) throw new Error("Browser-JavaScript-Fehler: " + failures.join("; "));
-  console.log("Alle 6 ZIP-Import-Tests bestanden.");
+  console.log("Alle 8 ZIP-Import-/Editor-Tests bestanden.");
 } finally {
   await browser.close();
 }
