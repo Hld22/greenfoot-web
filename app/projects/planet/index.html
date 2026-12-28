@@ -16,7 +16,7 @@
 </head>
 <body>
   <h1>Greenfoot Web – Planet</h1>
-  <p>Starttest für das vorhandene Planet-Testpaket. Dieser Versuch startet die im bisherigen POC verwendete Java-Einstiegsklasse <code>WebLauncher</code> mit CheerpJ.</p>
+  <p>Starttest für das vorhandene Planet-Testpaket. Ein kleiner Bootstrap initialisiert zuerst Greenfoot und ruft danach die vorhandene Einstiegsklasse <code>WebLauncher</code> auf.</p>
   <p class="warning"><strong>Hinweis:</strong> Dies ist noch kein bestätigter vollständiger Greenfoot-Projektimport. Wir prüfen zunächst, ob das vorhandene Paket im Browser startet.</p>
   <p><button id="launch">Planet-Test starten</button></p>
   <p id="status">Bereit. Klicke auf „Planet-Test starten“.</p>
@@ -36,11 +36,15 @@
       cheerpjCreateDisplay(-1,-1,display);
       const jarUrl=new URL('../../../poc/Planet_test.jar',window.location.href);
       const jarPath='/app'+jarUrl.pathname;
-      status.textContent='CheerpJ bereit. Lade '+jarPath+' und starte WebLauncher…';
-      console.log('[Planet] JAR-Pfad:',jarPath);
-      const exitCode=await cheerpjRunMain('WebLauncher',jarPath);
-      status.textContent+='\nWebLauncher beendet. Exit-Code: '+exitCode;
-      console.log('[Planet] WebLauncher Exit-Code:',exitCode);
+      const bootstrapUrl=new URL('./planet-browser-bootstrap.jar',window.location.href);
+      const bootstrapPath='/app'+bootstrapUrl.pathname;
+      const classPath=bootstrapPath+':'+jarPath;
+      status.textContent='CheerpJ bereit. Initialisiere Greenfoot und starte Planet…';
+      console.log('[Planet] Bootstrap-JAR:',bootstrapPath);
+      console.log('[Planet] Szenario-JAR:',jarPath);
+      const exitCode=await cheerpjRunMain('PlanetBrowserBootstrap',classPath);
+      status.textContent+='\nPlanetBrowserBootstrap beendet. Exit-Code: '+exitCode;
+      console.log('[Planet] Bootstrap Exit-Code:',exitCode);
     }catch(error){
       console.error('[Planet] Startfehler:',error);
       status.textContent='Start fehlgeschlagen: '+(error?.stack||error);
