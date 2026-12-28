@@ -187,7 +187,7 @@
       const bytes=await entry.async('uint8array');
       total+=bytes.byteLength;
       if(total>MAX_UNCOMPRESSED)throw new Error('Das entpackte Projekt überschreitet 50 MB.');
-      const textFile=/\\.(java|greenfoot|txt|properties|html|xml|json|csv|md)$/i.test(relative);
+      const textFile=/\.(java|greenfoot|txt|properties|html|xml|json|csv|md)$/i.test(relative);
       const fileData={bytes,type:relative.split('.').pop().toLowerCase()};
       if(textFile)fileData.text=new TextDecoder('utf-8').decode(bytes);
       files.set(root+relative,fileData);
