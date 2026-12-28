@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greenfoot Web – Planet Starttest</title>
+  <script src="https://cjrtnc.leaningtech.com/5.1/loader.js"></script>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
+    body{max-width:1000px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+    #status{padding:1rem;border:1px solid #52616b;border-radius:9px;background:#263640;overflow-wrap:anywhere;white-space:pre-wrap}
+    #display{min-height:420px;overflow:auto;border:1px solid #52616b;border-radius:9px;background:#17191c}
+    button{font:inherit;padding:.65rem 1rem;border-radius:8px;cursor:pointer}
+    a{color:#93c5fd}.warning{color:#fbbf24}
+  </style>
+</head>
+<body>
+  <h1>Greenfoot Web – Planet</h1>
+  <p>Starttest für das vorhandene Planet-Testpaket. Dieser Versuch startet die im bisherigen POC verwendete Java-Einstiegsklasse <code>WebLauncher</code> mit CheerpJ.</p>
+  <p class="warning"><strong>Hinweis:</strong> Dies ist noch kein bestätigter vollständiger Greenfoot-Projektimport. Wir prüfen zunächst, ob das vorhandene Paket im Browser startet.</p>
+  <p><button id="launch">Planet-Test starten</button></p>
+  <p id="status">Bereit. Klicke auf „Planet-Test starten“.</p>
+  <div id="display"></div>
+  <p><a href="../">Zur Projektübersicht</a> · <a href="../../bridge/">Zur Actor-Bridge</a></p>
+<script type="module">
+  const status=document.getElementById('status');
+  const display=document.getElementById('display');
+  const button=document.getElementById('launch');
+  let started=false;
+  button.addEventListener('click',async()=>{
+    if(started)return;
+    started=true;button.disabled=true;
+    try{
+      status.textContent='CheerpJ wird initialisiert (Java 25)…';
+      await cheerpjInit({version:25,status:'default'});
+      cheerpjCreateDisplay(-1,-1,display);
+      const jarUrl=new URL('../../../poc/Planet_test.jar',window.location.href);
+      const jarPath='/app'+jarUrl.pathname;
+      status.textContent='CheerpJ bereit. Lade '+jarPath+' und starte WebLauncher…';
+      console.log('[Planet] JAR-Pfad:',jarPath);
+      const exitCode=await cheerpjRunMain('WebLauncher',jarPath);
+      status.textContent+='\nWebLauncher beendet. Exit-Code: '+exitCode;
+      console.log('[Planet] WebLauncher Exit-Code:',exitCode);
+    }catch(error){
+      console.error('[Planet] Startfehler:',error);
+      status.textContent='Start fehlgeschlagen: '+(error?.stack||error);
+      button.disabled=false;started=false;
+    }
+  });
+</script>
+</body>
+</html>
