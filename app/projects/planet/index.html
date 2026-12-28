@@ -9,31 +9,57 @@
     :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101820;color:#edf3f7}
     body{max-width:1000px;margin:2rem auto;padding:0 1rem;line-height:1.5}
     #status{padding:1rem;border:1px solid #52616b;border-radius:9px;background:#263640;overflow-wrap:anywhere;white-space:pre-wrap}
-    #display{min-height:420px;overflow:auto;border:1px solid #52616b;border-radius:9px;background:#17191c}
+    #display{min-height:180px;overflow:auto;border:1px solid #52616b;border-radius:9px;background:#17191c;display:flex;align-items:flex-start;justify-content:center}
+    #world{display:block;max-width:100%;height:auto;image-rendering:auto}
     button{font:inherit;padding:.65rem 1rem;border-radius:8px;cursor:pointer}
     a{color:#93c5fd}.warning{color:#fbbf24}
   </style>
 </head>
 <body>
   <h1>Greenfoot Web – Planet</h1>
-  <p>Starttest für das vorhandene Planet-Testpaket. Ein kleiner Bootstrap initialisiert zuerst Greenfoot und ruft danach die vorhandene Einstiegsklasse <code>WebLauncher</code> auf.</p>
-  <p class="warning"><strong>Hinweis:</strong> Dies ist noch kein bestätigter vollständiger Greenfoot-Projektimport. Wir prüfen zunächst, ob das vorhandene Paket im Browser startet.</p>
+  <p>Starttest für das vorhandene Planet-Testpaket. Greenfoot wird mit seiner echten Simulation initialisiert; die Welt wird über einen Browser-Canvas dargestellt.</p>
+  <p class="warning"><strong>Hinweis:</strong> Dies ist weiterhin ein technischer Starttest, noch kein vollständiger Projektimport oder Editor.</p>
   <p><button id="launch">Planet-Test starten</button></p>
   <p id="status">Bereit. Klicke auf „Planet-Test starten“.</p>
-  <div id="display"></div>
+  <div id="display"><canvas id="world" hidden></canvas></div>
   <p><a href="../">Zur Projektübersicht</a> · <a href="../../bridge/">Zur Actor-Bridge</a></p>
 <script type="module">
   const status=document.getElementById('status');
   const display=document.getElementById('display');
+  const canvas=document.getElementById('world');
+  const context=canvas.getContext('2d');
   const button=document.getElementById('launch');
   let started=false;
+  async function Java_PlanetBrowserBootstrap_publishStatus(_lib,message){
+    status.textContent=String(message);
+    console.log('[Planet]',String(message));
+  }
+  async function Java_PlanetBrowserBootstrap_publishFrame(_lib,pngBase64){
+    try{
+      const binary=atob(String(pngBase64));
+      const bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+      const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+      canvas.width=bitmap.width;canvas.height=bitmap.height;
+      context.clearRect(0,0,canvas.width,canvas.height);
+      context.drawImage(bitmap,0,0);
+      bitmap.close();
+      canvas.hidden=false;
+      display.style.minHeight='0';
+    }catch(error){
+      console.error('[Planet] Bildübertragung fehlgeschlagen:',error);
+      status.textContent='Bildübertragung fehlgeschlagen: '+(error?.stack||error);
+    }
+  }
   button.addEventListener('click',async()=>{
     if(started)return;
     started=true;button.disabled=true;
     try{
       status.textContent='CheerpJ wird initialisiert (Java 25)…';
-      await cheerpjInit({version:25,status:'default'});
-      cheerpjCreateDisplay(-1,-1,display);
+      await cheerpjInit({version:25,status:'default',natives:{
+        Java_PlanetBrowserBootstrap_publishFrame,
+        Java_PlanetBrowserBootstrap_publishStatus
+      }});
       const jarUrl=new URL('../../../poc/Planet_test.jar',window.location.href);
       const jarPath='/app'+jarUrl.pathname;
       const bootstrapUrl=new URL('./planet-browser-bootstrap.jar',window.location.href);
