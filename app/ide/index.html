@@ -149,7 +149,9 @@
     if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
     if(event.data?.type==='greenfoot-ready'){
       controls.forEach(button=>button.disabled=false);
-      setStatus('Planet-Demo bereit.','ok');loadButton.disabled=true;
+      setStatus('Greenfoot-Simulation bereit.','ok');loadButton.disabled=true;
+    }else if(event.data?.type==='greenfoot-project-failed'){
+      runImportedButton.disabled=false;setStatus(String(event.data.message),'error');
     }else if(event.data?.type==='greenfoot-status')setStatus(String(event.data.message));
   });
   frame.addEventListener('load',()=>{if(!loadButton.disabled)setStatus('ZIP-Import bereit.');});
@@ -250,7 +252,7 @@
       const types=detectJavaTypes(file.text);
       const world=types.find(type=>type.kind==='World');
       if(!world)continue;
-      const packageMatch=file.text.match(/^\\s*package\\s+([A-Za-z_$][\\w$]*(?:\\.[A-Za-z_$][\\w$]*)*)\\s*;/m);
+      const packageMatch=file.text.match(/^\s*package\s+([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*;/m);
       return (packageMatch?packageMatch[1]+'.':'')+world.name;
     }
     return '';
@@ -340,9 +342,11 @@
     importedFiles=files;selectedPath='';projectRoot=root;
     importedWorldClass=findWorldClass(files);
     const compiledCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.class')).length;
-    runImportedButton.disabled=!(compiledCount>0&&importedWorldClass);
+    const worldClassFile=importedWorldClass?importedWorldClass.replace(/\./g,'/')+'.class':'';
+    const worldBytecodeExists=[...files.keys()].some(path=>path.slice(root.length)===worldClassFile);
+    runImportedButton.disabled=!(compiledCount>0&&importedWorldClass&&worldBytecodeExists);
     runImportedButton.title=runImportedButton.disabled
-      ?'Benötigt mindestens eine kompilierte .class-Datei und eine erkannte World-Klasse in einer Java-Datei.'
+      ?'Benötigt die kompilierte .class-Datei der erkannten World-Klasse sowie weitere Projektklassen.'
       :'Startet die importierten kompilierten Klassen im Browser.';
     projectFileName=(file.name.toLowerCase().endsWith('.zip')?file.name.slice(0,-4):file.name)+'-bearbeitet.zip';
     downloadProjectButton.disabled=false;
