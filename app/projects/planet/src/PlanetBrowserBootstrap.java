@@ -22,6 +22,7 @@ import java.util.Base64;
 import javax.imageio.ImageIO;
 
 public final class PlanetBrowserBootstrap {
+    private static String worldClassName = "Planet";
     private static final int START = 1, PAUSE = 2, ACT_ONCE = 3, RESET = 4;
 
     private PlanetBrowserBootstrap() { }
@@ -31,7 +32,13 @@ public final class PlanetBrowserBootstrap {
     public static native int pollCommand();
 
     public static void main(String[] args) throws Exception {
-        publishStatus("Java-Bootstrap erreicht: main() gestartet.");
+        if (args != null && args.length > 0 && args[0] != null && !args[0].trim().isEmpty()) {
+            worldClassName = args[0].trim();
+        }
+        if (!worldClassName.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*")) {
+            throw new IllegalArgumentException("Ungültiger World-Klassenname: " + worldClassName);
+        }
+        publishStatus("Java-Bootstrap erreicht. Lade World-Klasse: " + worldClassName);
         GreenfootUtil.initialise(new GreenfootUtilDelegateStandAlone());
         ActorDelegateStandAlone.setupAsActorDelegate();
         ActorDelegateStandAlone.initProperties(new ExportedProjectProperties());
@@ -46,14 +53,22 @@ public final class PlanetBrowserBootstrap {
         controls.setDaemon(true);
         controls.start();
 
-        publishStatus("Greenfoot bereit. Erzeuge Planet-Welt…");
+        publishStatus("Greenfoot bereit. Erzeuge Welt " + worldClassName + "…");
         // WebLauncher only constructed the scenario in this browser setup; it
         // did not register the resulting World with WorldHandler. Construct
         // the scenario world directly and explicitly make it the active world.
-        World planet = (World) Class.forName("Planet").getDeclaredConstructor().newInstance();
-        handler.setWorld(planet, false);
-        render(planet);
-        publishStatus("Planet-Welt bereit. Start, Pause, Act und Reset sind verfügbar.");
+        World initialWorld = createWorld();
+        handler.setWorld(initialWorld, false);
+        render(initialWorld);
+        publishStatus("Welt bereit: " + worldClassName + ". Start, Pause, Act und Reset sind verfügbar.");
+    }
+
+    private static World createWorld() throws Exception {
+        Class<?> worldType = Class.forName(worldClassName);
+        if (!World.class.isAssignableFrom(worldType)) {
+            throw new IllegalArgumentException(worldClassName + " erweitert greenfoot.World nicht.");
+        }
+        return (World) worldType.getDeclaredConstructor().newInstance();
     }
 
     private static void controlLoop(Simulation simulation, WorldHandler handler) {
@@ -87,10 +102,10 @@ public final class PlanetBrowserBootstrap {
                         if (current == null) {
                             publishStatus("Reset nicht möglich: Planet-Welt ist nicht registriert.");
                         } else {
-                            World fresh = current.getClass().getDeclaredConstructor().newInstance();
+                            World fresh = createWorld();
                             handler.setWorld(fresh, false);
                             render(fresh);
-                            publishStatus("Planet-Welt zurückgesetzt. Simulation pausiert.");
+                            publishStatus("Welt " + worldClassName + " zurückgesetzt. Simulation pausiert.");
                         }
                         break;
                     default:
