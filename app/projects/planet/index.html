@@ -31,11 +31,13 @@
   const button=document.getElementById('launch');
   let started=false;
   async function Java_PlanetBrowserBootstrap_publishStatus(_lib,message){
-    status.textContent=String(message);
-    console.log('[Planet]',String(message));
+    const value=String(message);
+    status.textContent=value;
+    console.log('[Planet][Java]',value);
   }
   async function Java_PlanetBrowserBootstrap_publishFrame(_lib,pngBase64){
     try{
+      console.log('[Planet][Java] Frame empfangen');
       const binary=atob(String(pngBase64));
       const bytes=new Uint8Array(binary.length);
       for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
@@ -55,19 +57,22 @@
     if(started)return;
     started=true;button.disabled=true;
     try{
-      status.textContent='CheerpJ wird initialisiert (Java 25)…';
-      await cheerpjInit({version:25,status:'default',natives:{
+      status.textContent='CheerpJ wird initialisiert (Java 11)…';
+      console.log('[Planet] Rufe cheerpjInit auf');
+      await cheerpjInit({version:11,status:'default',natives:{
         Java_PlanetBrowserBootstrap_publishFrame,
         Java_PlanetBrowserBootstrap_publishStatus
       }});
+      console.log('[Planet] CheerpJ initialisiert; native Funktionen registriert');
       const jarUrl=new URL('../../../poc/Planet_test.jar',window.location.href);
       const jarPath='/app'+jarUrl.pathname;
       const bootstrapUrl=new URL('./planet-browser-bootstrap.jar',window.location.href);
       const bootstrapPath='/app'+bootstrapUrl.pathname;
       const classPath=bootstrapPath+':'+jarPath;
-      status.textContent='CheerpJ bereit. Initialisiere Greenfoot und starte Planet…';
+      status.textContent='CheerpJ bereit. Java-Bootstrap wird aufgerufen…';
       console.log('[Planet] Bootstrap-JAR:',bootstrapPath);
       console.log('[Planet] Szenario-JAR:',jarPath);
+      console.log('[Planet] Rufe cheerpjRunMain auf; Classpath:',classPath);
       const exitCode=await cheerpjRunMain('PlanetBrowserBootstrap',classPath);
       status.textContent+='\nPlanetBrowserBootstrap beendet. Exit-Code: '+exitCode;
       console.log('[Planet] Bootstrap Exit-Code:',exitCode);
