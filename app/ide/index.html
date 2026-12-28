@@ -31,6 +31,26 @@
     .world-frame{border:0;width:100%;height:100%;min-height:540px;background:#101820}.world-panel{min-height:0}.world-wrap{flex:1;min-height:0}
     footer{padding:7px 12px;background:#202c37;color:#aebbc5;font-size:11px;border-top:1px solid #40505e}
     .hidden{display:none!important}.status-error{color:#ffb4a9}.status-ok{color:#a7e4b7}
+    body{background:#111a23}
+    header{padding:12px 18px;background:#1c2934}
+    .toolbar{gap:8px;padding:10px 18px;background:#18242e}
+    button,.upload-label{border-radius:7px;padding:7px 12px;transition:background .15s,border-color .15s}
+    button:hover,.upload-label:hover{background:#405666;border-color:#7890a0}
+    button.primary:hover,.upload-label:hover{background:#43885a}
+    main{gap:10px;padding:10px;background:#111a23;grid-template-columns:245px minmax(320px,1fr) minmax(340px,1.05fr)}
+    section{border:1px solid #354653;border-radius:9px;overflow:hidden;background:#19242e}
+    .panel-title{padding:12px 14px;background:#22313d}
+    .files{padding:9px;line-height:1.55}
+    .tree-item{padding:5px 8px}
+    .tree-group{margin:8px 0 3px;padding:5px 8px;color:#91a5b4;font-size:10px;font-weight:750;letter-spacing:.08em}
+    .resource-list{margin:8px 5px 4px;padding:7px;border:1px solid #354653;border-radius:7px;background:#17212a}
+    .resource-list summary{cursor:pointer;color:#bdcbd5;font-size:12px;font-weight:650;padding:3px}
+    .resource-list .tree-item{margin-top:3px}
+    .editor-note{margin:9px;padding:8px 10px}
+    .world-frame{min-height:520px}
+    footer{padding:8px 16px}
+    @media(max-width:850px){main{grid-template-columns:190px minmax(260px,1fr);padding:7px;gap:7px}}
+    @media(max-width:560px){main{gap:7px;padding:7px}}
     @media(max-width:850px){main{grid-template-columns:190px minmax(260px,1fr)}.world-panel{grid-column:1/-1;min-height:600px}.world-frame{min-height:600px}}
     @media(max-width:560px){header{flex-wrap:wrap}.toolbar .hint{width:100%;margin:2px 0 0}main{display:flex;flex-direction:column}.files{max-height:230px}.editor-panel{min-height:380px}.world-panel{min-height:620px}.world-frame{min-height:620px}}
   </style>
@@ -54,13 +74,13 @@
   </nav>
   <main>
     <section aria-label="Projektdateien">
-      <div class="panel-title">Szenario · Klassen und Dateien</div>
+      <div class="panel-title">Projektdateien</div>
       <div id="fileTree" class="files"><div class="empty">Noch kein Projekt geladen. Öffne eine ZIP-Datei eines Greenfoot-Szenarios.</div></div>
       <div id="projectInfo" class="editor-note">Der Import liest die Projektdateien lokal im Browser ein. Der Quelltext wird nicht hochgeladen.</div>
     </section>
     <section class="editor-panel" aria-label="Java-Quelltext">
       <div class="panel-title editor-head"><span id="sourceTitle">Quelltext</span><span id="sourceMeta">Nur Anzeige</span></div>
-      <div class="editor-note">Java- und Textdateien können bearbeitet und im Browser zwischengespeichert werden. Mit „Projekt-ZIP exportieren“ erhältst du eine neue ZIP-Datei mit den Änderungen. Kompilieren und Ausführen importierter Projekte folgen später.</div>
+      <div class="editor-note">Java-Dateien bearbeiten. Änderungen werden beim Wechseln gespeichert und können als Projekt-ZIP exportiert werden.</div>
       <textarea id="sourceView" spellcheck="false" placeholder="Wähle links eine Java-Datei aus."></textarea>
     </section>
     <section class="world-panel" aria-label="Greenfoot-Welt">
@@ -68,7 +88,7 @@
       <div class="world-wrap"><iframe class="world-frame" src="../projects/planet/" title="Planet Greenfoot-Simulation"></iframe></div>
     </section>
   </main>
-  <footer>Der ZIP-Import ist lokal. Die Planet-Demo ist weiterhin ein separates Referenzszenario und führt noch nicht das hochgeladene Projekt aus.</footer>
+  <footer>Projektdateien bleiben lokal im Browser. Importierte Projekte werden noch nicht ausgeführt; die Welt rechts ist die Planet-Demo.</footer>
 <script>
 (() => {
   const frame=document.querySelector('.world-frame');
@@ -205,29 +225,38 @@
     }
     return types;
   }
+  function isInternalProjectFile(path) {
+    const name=path.split('/').pop().toLowerCase();
+    return name==='project.greenfoot'||name==='package.bluej'||name==='.ds_store'||name==='thumbs.db'||
+      name.endsWith('.class')||name.endsWith('.ctxt')||name.startsWith('.')||
+      path.split('/').some(part=>part.startsWith('.'));
+  }
   function renderTree(root) {
     fileTree.replaceChildren();
     const paths=[...importedFiles.keys()].sort((a,b)=>a.localeCompare(b,'de'));
     const javaPaths=paths.filter(path=>path.toLowerCase().endsWith('.java'));
-    const otherPaths=paths.filter(path=>!path.toLowerCase().endsWith('.java'));
+    const visibleOther=paths.filter(path=>!path.toLowerCase().endsWith('.java')&&!isInternalProjectFile(path));
     const classes=[];
     for(const path of javaPaths){
       const file=importedFiles.get(path);file.types=detectJavaTypes(file.text||'');
       file.types.forEach(type=>classes.push({path,...type}));
     }
     const actorWorld=classes.filter(type=>type.kind==='Actor'||type.kind==='World');
-    const heading=document.createElement('div');heading.className='empty';
-    heading.textContent='ACTORS / WORLDS · '+actorWorld.length;fileTree.appendChild(heading);
-    actorWorld.forEach(type=>addTreeButton((type.kind==='Actor'?'🟢 ':'🌍 ')+type.name+' — '+type.path.slice(root.length),type.path));
-    const javaHeader=document.createElement('div');javaHeader.className='empty';javaHeader.textContent='JAVA-DATEIEN · '+javaPaths.length;
-    fileTree.appendChild(javaHeader);
-    javaPaths.forEach(path=>addTreeButton(path.slice(root.length),path));
-    const otherHeader=document.createElement('div');otherHeader.className='empty';otherHeader.textContent='RESSOURCEN / WEITERE DATEIEN · '+otherPaths.length;
-    fileTree.appendChild(otherHeader);
-    otherPaths.slice(0,100).forEach(path=>addTreeButton(path.slice(root.length),path));
-    if(otherPaths.length>100){const note=document.createElement('div');note.className='empty';note.textContent=(otherPaths.length-100)+' weitere Dateien importiert.';fileTree.appendChild(note);}
+    const heading=document.createElement('div');heading.className='tree-group';
+    heading.textContent='ACTORS UND WELTEN · '+actorWorld.length;fileTree.appendChild(heading);
+    actorWorld.forEach(type=>addTreeButton((type.kind==='Actor'?'🟢 ':'🌍 ')+type.name,type.path));
+    const javaHeader=document.createElement('div');javaHeader.className='tree-group';
+    javaHeader.textContent='JAVA-KLASSEN · '+javaPaths.length;fileTree.appendChild(javaHeader);
+    javaPaths.filter(path=>!actorWorld.some(type=>type.path===path)).forEach(path=>addTreeButton(path.slice(root.length),path));
+    const resources=document.createElement('details');resources.className='resource-list';
+    const summary=document.createElement('summary');
+    summary.textContent='Ressourcen und weitere Dateien · '+visibleOther.length;
+    resources.appendChild(summary);
+    visibleOther.slice(0,100).forEach(path=>addTreeButton(path.slice(root.length),path));
+    if(visibleOther.length>100){const note=document.createElement('div');note.className='empty';note.textContent=(visibleOther.length-100)+' weitere Dateien werden beim Export beibehalten.';resources.appendChild(note);}
+    fileTree.appendChild(resources);
     if(javaPaths.length)showSource(javaPaths[0]);
-    else if(otherPaths.length)showSource(otherPaths[0]);
+    else if(visibleOther.length)showSource(visibleOther[0]);
     else {sourceTitle.textContent='Keine Dateien';editorSet('');}
   }
   async function importZip(file) {
