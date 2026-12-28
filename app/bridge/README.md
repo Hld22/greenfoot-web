@@ -36,4 +36,4 @@ Die Browser-Welt muss den Actor zuerst bei (5,5) und anschließend bei (6,5) anz
 
 ## Status und Einschränkung
 
-Der Quellcode für die Integration ist angelegt. Der Build und der CheerpJ-Browserlauf sind noch nicht ausgeführt/verifiziert. Der Probe-4-Kern verwendet weiterhin seine bisherigen Browser-neutralen Stubs. Das ist ein erster echter Actor-/World-Bridge-Test, noch keine vollständige Greenfoot-Oberfläche oder GreenfootImage-Unterstützung.
+Der Quellcode für die Integration ist angelegt. Der erste GitHub-Actions-Build hat einen Compile-Fehler in einer inzwischen entfernten, ungenutzten Hilfsklasse gefunden. Diese Datei wurde entfernt; der Build wird erneut ausgeführt. Der CheerpJ-Browserlauf ist noch nicht verifiziert. Der Probe-4-Kern verwendet weiterhin seine bisherigen Browser-neutralen Stubs. Das ist ein erster echter Actor-/World-Bridge-Test, noch keine vollständige Greenfoot-Oberfläche oder GreenfootImage-Unterstützung.
