@@ -4,93 +4,178 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Greenfoot Web – Arbeitsoberfläche</title>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
     :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e8edf2;background:#18212b;color-scheme:dark}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column}
-    header{height:54px;display:flex;align-items:center;gap:18px;padding:0 16px;background:#24313d;border-bottom:1px solid #40505e}
+    header{min-height:54px;display:flex;align-items:center;gap:18px;padding:9px 16px;background:#24313d;border-bottom:1px solid #40505e}
     header strong{font-size:17px}header .project{color:#bdc9d3;font-size:13px}
-    .toolbar{display:flex;align-items:center;gap:7px;padding:9px 14px;background:#202c37;border-bottom:1px solid #40505e}
-    button{font:inherit;color:#edf3f7;background:#344553;border:1px solid #5b6d7b;border-radius:5px;padding:6px 12px;cursor:pointer}
-    button.primary{background:#39764d;border-color:#57966b}button:disabled{opacity:.55;cursor:default}
+    .toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 14px;background:#202c37;border-bottom:1px solid #40505e}
+    button,.upload-label{font:inherit;color:#edf3f7;background:#344553;border:1px solid #5b6d7b;border-radius:5px;padding:6px 12px;cursor:pointer}
+    button.primary,.upload-label{background:#39764d;border-color:#57966b}button:disabled{opacity:.55;cursor:default}
     .toolbar .hint{margin-left:auto;color:#aab8c3;font-size:12px}
-    main{display:grid;grid-template-columns:205px minmax(280px,1fr) minmax(340px,1.1fr);gap:1px;flex:1;min-height:0;background:#40505e}
+    main{display:grid;grid-template-columns:235px minmax(280px,1fr) minmax(340px,1.1fr);gap:1px;flex:1;min-height:0;background:#40505e}
     section{background:#1b2630;min-width:0;display:flex;flex-direction:column}
     .panel-title{padding:10px 12px;font-size:13px;font-weight:650;background:#263541;border-bottom:1px solid #40505e}
-    .files{padding:12px;font-size:13px;line-height:2}.folder{font-weight:650}.file{padding-left:17px;color:#c5d0d8}.file.active{color:#fff;background:#314554;border-radius:4px}
-    .editor-note{margin:12px;padding:10px;border:1px solid #566878;border-radius:6px;color:#c4d0d9;background:#243440;font-size:12px}
-    pre{margin:0;padding:16px;overflow:auto;line-height:1.65;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#dbe7ef;white-space:pre}
-    .kw{color:#c792ea}.type{color:#82aaff}.method{color:#addb67}.comment{color:#8296a5}
-    .world-frame{border:0;width:100%;height:100%;min-height:540px;background:#101820}
-    .world-panel{min-height:0}.world-wrap{flex:1;min-height:0}
+    .files{padding:10px 8px;overflow:auto;font-size:13px;line-height:1.8;min-height:100px}
+    .tree-item{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:4px;padding:3px 7px;color:#c5d0d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tree-item:hover,.tree-item.active{background:#314554;color:#fff}.tree-item.folder{color:#e0c58b;font-weight:650}
+    .empty{padding:12px;color:#aab8c3;font-size:12px;line-height:1.5}
+    .editor-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .editor-note{margin:10px;padding:9px;border:1px solid #566878;border-radius:6px;color:#c4d0d9;background:#243440;font-size:12px;line-height:1.5}
+    textarea{flex:1;width:100%;min-height:340px;resize:none;border:0;outline:0;background:#17212a;color:#dbe7ef;padding:14px;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4}
+    .world-frame{border:0;width:100%;height:100%;min-height:540px;background:#101820}.world-panel{min-height:0}.world-wrap{flex:1;min-height:0}
     footer{padding:7px 12px;background:#202c37;color:#aebbc5;font-size:11px;border-top:1px solid #40505e}
-    @media(max-width:850px){main{grid-template-columns:175px minmax(260px,1fr)}.world-panel{grid-column:1/-1;min-height:600px}.world-frame{min-height:600px}}
-    @media(max-width:560px){header{height:auto;min-height:52px;flex-wrap:wrap;padding:9px 12px}.toolbar{flex-wrap:wrap}.toolbar .hint{width:100%;margin:2px 0 0}main{display:flex;flex-direction:column}.files{padding:8px 12px}.editor-panel{min-height:340px}.world-panel{min-height:620px}.world-frame{min-height:620px}}
+    .hidden{display:none!important}.status-error{color:#ffb4a9}.status-ok{color:#a7e4b7}
+    @media(max-width:850px){main{grid-template-columns:190px minmax(260px,1fr)}.world-panel{grid-column:1/-1;min-height:600px}.world-frame{min-height:600px}}
+    @media(max-width:560px){header{flex-wrap:wrap}.toolbar .hint{width:100%;margin:2px 0 0}main{display:flex;flex-direction:column}.files{max-height:230px}.editor-panel{min-height:380px}.world-panel{min-height:620px}.world-frame{min-height:620px}}
   </style>
 </head>
 <body>
-  <header><strong>Greenfoot Web</strong><span class="project">Projekt: Planet · Arbeitsoberfläche (Prototyp)</span></header>
-  <nav class="toolbar" aria-label="Simulationssteuerung">
-    <button id="loadPlanet" class="primary">▶ Planet laden</button>
+  <header><strong>Greenfoot Web</strong><span id="projectName" class="project">Kein Projekt geladen</span></header>
+  <nav class="toolbar" aria-label="Projekt und Simulationssteuerung">
+    <label class="upload-label" for="projectZip">Greenfoot-ZIP öffnen</label>
+    <input id="projectZip" class="hidden" type="file" accept=".zip,application/zip">
+    <button id="loadPlanet" class="primary">▶ Planet-Demo laden</button>
     <button id="start" disabled>▶ Start</button>
     <button id="pause" disabled>Ⅱ Pause</button><button id="act" disabled>Act</button><button id="reset" disabled>↻ Reset</button>
-    <span id="toolbarStatus" class="hint" role="status">Planet noch nicht gestartet.</span>
+    <span id="toolbarStatus" class="hint" role="status">ZIP-Import bereit.</span>
   </nav>
   <main>
     <section aria-label="Projektdateien">
-      <div class="panel-title">Szenario</div>
-      <div class="files"><div class="folder">▾ Planet</div><div class="file active">▸ Planet.java</div><div class="file">▸ Rover.java</div><div class="file">▸ Asteroid.java</div><div class="file">▸ project.greenfoot</div></div>
-      <div class="editor-note">Die Dateiliste zeigt zunächst die Zielstruktur. Projektimport und echte Dateiverwaltung folgen in einem späteren Schritt.</div>
+      <div class="panel-title">Szenario · Klassen und Dateien</div>
+      <div id="fileTree" class="files"><div class="empty">Noch kein Projekt geladen. Öffne eine ZIP-Datei eines Greenfoot-Szenarios.</div></div>
+      <div id="projectInfo" class="editor-note">Der Import liest die Projektdateien lokal im Browser ein. Der Quelltext wird nicht hochgeladen.</div>
     </section>
-    <section class="editor-panel" aria-label="Java-Editor-Vorschau">
-      <div class="panel-title">Quelltext · Rover.java</div>
-      <div class="editor-note">Editor-Vorschau: Noch nicht mit dem Java-Projekt verbunden. Änderungen hier werden nicht kompiliert oder gespeichert.</div>
-      <pre><span class="kw">import</span> greenfoot.*;
-
-<span class="kw">public class</span> <span class="type">Rover</span> <span class="kw">extends</span> <span class="type">Actor</span>
-{
-    <span class="kw">public void</span> <span class="method">act</span>()
-    {
-        <span class="comment">// Hier läuft der Rover-Algorithmus</span>
-        move(1);
-
-        <span class="kw">if</span> (atWorldEdge())
-        {
-            turn(90);
-        }
-    }
-}</pre>
+    <section class="editor-panel" aria-label="Java-Quelltext">
+      <div class="panel-title editor-head"><span id="sourceTitle">Quelltext</span><span id="sourceMeta">Nur Anzeige</span></div>
+      <div class="editor-note">Import-Vorschau: Java-Dateien werden auch dann angezeigt, wenn sie Syntax- oder Compilerfehler enthalten. Bearbeiten und Kompilieren kommen in einem späteren Schritt.</div>
+      <textarea id="sourceView" spellcheck="false" readonly placeholder="Wähle links eine Java-Datei aus."></textarea>
     </section>
     <section class="world-panel" aria-label="Greenfoot-Welt">
-      <div class="panel-title">Welt · Planet</div>
+      <div class="panel-title">Welt · Planet-Demo</div>
       <div class="world-wrap"><iframe class="world-frame" src="../projects/planet/" title="Planet Greenfoot-Simulation"></iframe></div>
     </section>
   </main>
-  <footer>Die Simulation wird rechts ausgeführt. Editor und Dateiliste sind derzeit noch Vorschau.</footer>
+  <footer>Der ZIP-Import ist lokal. Die Planet-Demo ist weiterhin ein separates Referenzszenario und führt noch nicht das hochgeladene Projekt aus.</footer>
 <script>
+(() => {
   const frame=document.querySelector('.world-frame');
   const loadButton=document.getElementById('loadPlanet');
   const status=document.getElementById('toolbarStatus');
   const controls=['start','pause','act','reset'].map(id=>document.getElementById(id));
-  function send(command){
-    frame.contentWindow.postMessage({type:'greenfoot-command',command},location.origin);
+  const zipInput=document.getElementById('projectZip');
+  const fileTree=document.getElementById('fileTree');
+  const sourceView=document.getElementById('sourceView');
+  const sourceTitle=document.getElementById('sourceTitle');
+  const projectName=document.getElementById('projectName');
+  const projectInfo=document.getElementById('projectInfo');
+  let importedFiles=new Map();
+  let selectedPath='';
+  const MAX_UNCOMPRESSED=50*1024*1024;
+  const MAX_FILES=1500;
+
+  function setStatus(message,kind='') {
+    status.textContent=message;
+    status.className='hint'+(kind?' status-'+kind:'');
   }
+  function send(command){frame.contentWindow.postMessage({type:'greenfoot-command',command},location.origin);}
   loadButton.addEventListener('click',()=>{
-    send('launch');
-    loadButton.disabled=true;
-    status.textContent='Planet wird gestartet…';
+    send('launch');loadButton.disabled=true;setStatus('Planet-Demo wird gestartet…');
   });
   controls.forEach(button=>button.addEventListener('click',()=>send(button.id)));
   window.addEventListener('message',event=>{
     if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
     if(event.data?.type==='greenfoot-ready'){
       controls.forEach(button=>button.disabled=false);
-      status.textContent='Simulation bereit.';
-      loadButton.disabled=true;
-    }else if(event.data?.type==='greenfoot-status'){
-      status.textContent=String(event.data.message);
-    }
+      setStatus('Planet-Demo bereit.','ok');loadButton.disabled=true;
+    }else if(event.data?.type==='greenfoot-status')setStatus(String(event.data.message));
   });
-  frame.addEventListener('load',()=>{status.textContent='Bereit zum Laden des Planet-Szenarios.';});
+  frame.addEventListener('load',()=>{if(!loadButton.disabled)setStatus('ZIP-Import bereit.');});
+
+  function safeZipPath(path) {
+    const normalized=path.replace(/\\/g,'/');
+    if(normalized.startsWith('/')||/^[a-zA-Z]:/.test(normalized))return false;
+    return !normalized.split('/').some(part=>part==='..');
+  }
+  function addTreeButton(label,path,isFolder=false) {
+    const button=document.createElement('button');
+    button.type='button';button.className='tree-item'+(isFolder?' folder':'')+(path===selectedPath?' active':'');
+    button.textContent=(isFolder?'▸ ':'')+label;
+    button.title=path;
+    if(!isFolder)button.addEventListener('click',()=>showSource(path));
+    fileTree.appendChild(button);
+  }
+  function showSource(path) {
+    const file=importedFiles.get(path);if(!file)return;
+    selectedPath=path;sourceTitle.textContent=path;sourceView.value=file.text;
+    sourceView.scrollTop=0;
+    fileTree.querySelectorAll('.tree-item').forEach(button=>button.classList.toggle('active',button.title===path));
+  }
+  function renderTree(root) {
+    fileTree.replaceChildren();
+    const paths=[...importedFiles.keys()].sort((a,b)=>a.localeCompare(b,'de'));
+    const javaPaths=paths.filter(path=>path.toLowerCase().endsWith('.java'));
+    const otherPaths=paths.filter(path=>!path.toLowerCase().endsWith('.java'));
+    if(javaPaths.length===0) {
+      const note=document.createElement('div');note.className='empty';note.textContent='Keine Java-Dateien im Szenario gefunden. Andere Projektdateien wurden trotzdem importiert.';
+      fileTree.appendChild(note);
+    }
+    const javaHeader=document.createElement('div');javaHeader.className='empty';javaHeader.textContent='JAVA-KLASSEN · '+javaPaths.length;
+    fileTree.appendChild(javaHeader);
+    javaPaths.forEach(path=>addTreeButton(path.slice(root.length),path));
+    const otherHeader=document.createElement('div');otherHeader.className='empty';otherHeader.textContent='WEITERE DATEIEN · '+otherPaths.length;
+    fileTree.appendChild(otherHeader);
+    otherPaths.slice(0,100).forEach(path=>addTreeButton(path.slice(root.length),path));
+    if(otherPaths.length>100){const note=document.createElement('div');note.className='empty';note.textContent=(otherPaths.length-100)+' weitere Dateien importiert.';fileTree.appendChild(note);}
+    if(javaPaths.length)showSource(javaPaths[0]);
+    else {sourceTitle.textContent='Kein Java-Quelltext';sourceView.value='';}
+  }
+  async function importZip(file) {
+    if(!window.JSZip)throw new Error('Die ZIP-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen und Seite neu laden.');
+    if(file.size>25*1024*1024)throw new Error('Die ZIP-Datei ist größer als 25 MB. Bitte ein kleineres Szenario hochladen.');
+    const zip=await JSZip.loadAsync(file,{checkCRC32:true});
+    const entries=Object.values(zip.files).filter(entry=>!entry.dir);
+    if(entries.length>MAX_FILES)throw new Error('Das Archiv enthält mehr als '+MAX_FILES+' Dateien.');
+    let total=0;
+    for(const entry of entries){
+      if(!safeZipPath(entry.name))throw new Error('Unsicherer Dateipfad im ZIP-Archiv: '+entry.name);
+      const size=entry._data?.uncompressedSize||0;total+=size;
+      if(total>MAX_UNCOMPRESSED)throw new Error('Das entpackte Projekt überschreitet 50 MB.');
+    }
+    const scenarioFiles=entries.filter(entry=>entry.name.split('/').pop().toLowerCase()==='project.greenfoot');
+    if(scenarioFiles.length!==1)throw new Error('Es muss genau eine project.greenfoot-Datei im ZIP-Archiv vorhanden sein. Gefunden: '+scenarioFiles.length+'.');
+    const marker=scenarioFiles[0].name;
+    const root=marker.includes('/')?marker.slice(0,marker.lastIndexOf('/')+1):'';
+    const files=new Map();
+    for(const entry of entries){
+      if(!entry.name.startsWith(root))continue;
+      const relative=entry.name.slice(root.length);
+      if(!relative||relative.includes('/../'))continue;
+      if(!/\.(java|greenfoot|png|jpe?g|gif|wav|mp3|txt|properties|class)$/i.test(relative)&&!relative.toLowerCase().startsWith('images/'))continue;
+      const textFile=/\.(java|greenfoot|txt|properties)$/i.test(relative);
+      if(textFile) {
+        const text=await entry.async('string');
+        files.set(root+relative,{text});
+      } else {
+        files.set(root+relative,{text:'[Binärdatei – im ZIP-Import übernommen; Vorschau nicht verfügbar.]'});
+      }
+    }
+    importedFiles=files;selectedPath='';
+    const javaCount=[...files.keys()].filter(path=>path.toLowerCase().endsWith('.java')).length;
+    projectName.textContent='Projekt: '+(root?root.replace(/\/$/,''):file.name.replace(/\.zip$/i,''));
+    projectInfo.textContent='Importiert: '+files.size+' relevante Dateien · '+javaCount+' Java-Dateien. Projektstruktur erkannt; Java-Code wurde nicht kompiliert oder ausgeführt.';
+    renderTree(root);
+    setStatus('Projekt importiert: '+javaCount+' Java-Dateien.','ok');
+  }
+  zipInput.addEventListener('change',async()=>{
+    const file=zipInput.files?.[0];if(!file)return;
+    zipInput.disabled=true;setStatus('ZIP wird geprüft und eingelesen…');
+    try{await importZip(file);}
+    catch(error){setStatus(error.message||'Import fehlgeschlagen.','error');}
+    finally{zipInput.disabled=false;zipInput.value='';}
+  });
+})();
 </script>
 </body>
 </html>
