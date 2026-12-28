@@ -56,6 +56,10 @@
   async function Java_PlanetBrowserBootstrap_publishStatus(_lib,message){
     const value=String(message);
     status.textContent=value;
+    if(value.includes('Planet-Welt bereit')){
+      runtimeReady=true;
+      controls.forEach(control=>control.disabled=false);
+    }
     console.log('[Planet][Java]',value);
   }
   async function Java_PlanetBrowserBootstrap_publishFrame(_lib,pngBase64){
@@ -87,9 +91,8 @@
         Java_PlanetBrowserBootstrap_publishStatus,
         Java_PlanetBrowserBootstrap_pollCommand
       }});
-      runtimeReady=true;
-      controls.forEach(control=>control.disabled=false);
       console.log('[Planet] CheerpJ initialisiert; native Funktionen registriert');
+      status.textContent='CheerpJ bereit. Warte auf die registrierte Planet-Welt…';
       const jarUrl=new URL('../../../poc/Planet_test.jar',window.location.href);
       const jarPath='/app'+jarUrl.pathname;
       const bootstrapUrl=new URL('./planet-browser-bootstrap.jar',window.location.href);

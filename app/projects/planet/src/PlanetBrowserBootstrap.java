@@ -46,16 +46,14 @@ public final class PlanetBrowserBootstrap {
         controls.setDaemon(true);
         controls.start();
 
-        publishStatus("Greenfoot bereit. Starte Planet-Szenario…");
-        WebLauncher.main(args);
-
-        World world = handler.getWorld();
-        if (world != null) {
-            render(world);
-            publishStatus("Planet-Welt bereit. Start, Pause, Act und Reset sind verfügbar.");
-        } else {
-            publishStatus("WebLauncher lief durch, hat aber keine aktive Greenfoot-Welt gesetzt.");
-        }
+        publishStatus("Greenfoot bereit. Erzeuge Planet-Welt…");
+        // WebLauncher only constructed the scenario in this browser setup; it
+        // did not register the resulting World with WorldHandler. Construct
+        // the scenario world directly and explicitly make it the active world.
+        World planet = (World) Class.forName("Planet").getDeclaredConstructor().newInstance();
+        handler.setWorld(planet, false);
+        render(planet);
+        publishStatus("Planet-Welt bereit. Start, Pause, Act und Reset sind verfügbar.");
     }
 
     private static void controlLoop(Simulation simulation, WorldHandler handler) {
@@ -80,7 +78,7 @@ public final class PlanetBrowserBootstrap {
                         simulation.setPaused(true);
                         World current = handler.getWorld();
                         if (current == null) {
-                            publishStatus("Reset noch nicht möglich: Planet-Welt ist nicht bereit.");
+                            publishStatus("Reset nicht möglich: Planet-Welt ist nicht registriert.");
                         } else {
                             World fresh = current.getClass().getDeclaredConstructor().newInstance();
                             handler.setWorld(fresh, false);
