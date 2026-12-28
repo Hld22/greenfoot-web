@@ -18,6 +18,9 @@ import greenfoot.util.GreenfootUtil;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.util.Base64;
 import javax.imageio.ImageIO;
 
@@ -32,6 +35,10 @@ public final class PlanetBrowserBootstrap {
     public static native int pollCommand();
 
     public static void main(String[] args) throws Exception {
+        if (args != null && args.length > 0 && "--extract-project".equals(args[0])) {
+            extractProjectFiles(args);
+            return;
+        }
         if (args != null && args.length > 0 && args[0] != null && !args[0].trim().isEmpty()) {
             worldClassName = args[0].trim();
         }
@@ -61,6 +68,57 @@ public final class PlanetBrowserBootstrap {
         handler.setWorld(initialWorld, false);
         render(initialWorld);
         publishStatus("Welt bereit: " + worldClassName + ". Start, Pause, Act und Reset sind verfügbar.");
+    }
+
+    /**
+     * Copies flat files from CheerpJ's JavaScript-writable /str mount into
+     * /files, where Java can create the directory tree needed by javac and
+     * by Greenfoot's image/resource loader.
+     *
+     * Arguments are pairs: /str/source-N, relative/project/path.
+     */
+    private static void extractProjectFiles(String[] args) throws Exception {
+        if ((args.length - 1) % 2 != 0) {
+            throw new IllegalArgumentException("Projektdatei-Liste ist unvollständig.");
+        }
+        File root = new File("/files/greenfoot-import");
+        if (!root.exists() && !root.mkdirs()) {
+            throw new IllegalStateException("Projektverzeichnis konnte nicht angelegt werden: " + root);
+        }
+        File classes = new File("/files/greenfoot-classes");
+        if (!classes.exists() && !classes.mkdirs()) {
+            throw new IllegalStateException("Klassenverzeichnis konnte nicht angelegt werden: " + classes);
+        }
+        byte[] buffer = new byte[8192];
+        for (int i = 1; i < args.length; i += 2) {
+            String source = args[i];
+            String relative = args[i + 1].replace('\\', '/');
+            if (source == null || !source.startsWith("/str/") ||
+                relative.startsWith("/") || relative.isEmpty()) {
+                throw new IllegalArgumentException("Ungültiger Projektdateipfad: " + relative);
+            }
+            String[] parts = relative.split("/");
+            for (String part : parts) {
+                if (part.isEmpty() || ".".equals(part) || "..".equals(part)) {
+                    throw new IllegalArgumentException("Unsicherer Projektdateipfad: " + relative);
+                }
+            }
+            File target = new File(root, relative);
+            String rootPath = root.getCanonicalPath() + File.separator;
+            if (!target.getCanonicalPath().startsWith(rootPath)) {
+                throw new IllegalArgumentException("Projektdateipfad verlässt das Projektverzeichnis: " + relative);
+            }
+            File parent = target.getParentFile();
+            if (!parent.exists() && !parent.mkdirs()) {
+                throw new IllegalStateException("Projekt-Unterordner konnte nicht angelegt werden: " + parent);
+            }
+            try (FileInputStream input = new FileInputStream(source);
+                 FileOutputStream output = new FileOutputStream(target)) {
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            }
+        }
+        publishStatus("Projektdateien in das Java-Dateisystem übernommen: " + ((args.length - 1) / 2));
     }
 
     private static World createWorld() throws Exception {
