@@ -1,6 +1,9 @@
 package greenfootweb;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
@@ -11,8 +14,9 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 /**
- * Adds two things to every method of a project class:
- * a {@link Guard#tick()} at method entry and before every backward jump, and
+ * Adds two things to every method of a project class (and redirects System.exit,
+ * which would take the browser tab down, to {@link Guard#exit}):
+ * calls of {@link Guard} at method entry, exit and before every backward jump, and
  * the current source position in {@link Guard#line}, because stack traces in
  * CheerpJ have no line numbers. Neither changes the operand stack between
  * instructions or the control flow, so the existing stack maps stay valid.
@@ -22,15 +26,21 @@ final class GuardTransformer {
 
     private GuardTransformer() { }
 
-    /** classNumber identifies the class in {@link Guard#line}. */
-    static byte[] transform(byte[] classFile, int classNumber) {
+    /**
+     * classNumber identifies the class in {@link Guard#line}. parameterNames receives the
+     * names by "Class.method(descriptor)", because reflection in CheerpJ does not know them.
+     */
+    static byte[] transform(byte[] classFile, int classNumber, Map<String, List<String>> parameterNames) {
         ClassReader reader = new ClassReader(classFile);
         ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
         reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
             @Override
             public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
                 MethodVisitor next = super.visitMethod(access, name, desc, sig, ex);
-                return next == null ? null : new Method(next, classNumber);
+                if (next == null) return null;
+                List<String> names = new ArrayList<>();
+                parameterNames.put(reader.getClassName().replace('/', '.') + "." + name + desc, names);
+                return new Method(next, classNumber, names);
             }
         }, 0);
         return writer.toByteArray();
@@ -39,15 +49,19 @@ final class GuardTransformer {
     private static final class Method extends MethodVisitor {
         private final Set<Label> seen = new HashSet<>();
         private final int classNumber;
+        private final List<String> names;
         private int position = -1;
         private boolean pending;
 
-        Method(MethodVisitor next, int classNumber) {
+        Method(MethodVisitor next, int classNumber, List<String> names) {
             super(Opcodes.ASM9, next);
             this.classNumber = classNumber;
+            this.names = names;
         }
 
-        private void tick() { super.visitMethodInsn(Opcodes.INVOKESTATIC, GUARD, "tick", "()V", false); }
+        private void tick() { guard("tick"); }
+
+        private void guard(String method) { super.visitMethodInsn(Opcodes.INVOKESTATIC, GUARD, method, "()V", false); }
 
         /** Written right before an instruction, never between a jump target and its stack map frame. */
         private void mark() {
@@ -63,9 +77,14 @@ final class GuardTransformer {
             return back;
         }
 
+        @Override public void visitParameter(String name, int access) {
+            names.add(name);
+            super.visitParameter(name, access);
+        }
+
         @Override public void visitCode() {
             super.visitCode();
-            tick();
+            guard("enter");
         }
 
         @Override public void visitLineNumber(int line, Label start) {
@@ -99,12 +118,23 @@ final class GuardTransformer {
 
         @Override public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
             mark();
-            super.visitMethodInsn(opcode, owner, name, desc, itf);
+            if (owner.equals("java/lang/System") && name.equals("exit")) {
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, GUARD, "exit", desc, false);
+            } else if (owner.equals("java/lang/Runtime") && (name.equals("exit") || name.equals("halt"))) {
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, GUARD, "exit", "(Ljava/lang/Runtime;I)V", false);
+            } else {
+                super.visitMethodInsn(opcode, owner, name, desc, itf);
+            }
             // The callee may have been project code that left its own position behind.
             pending = position >= 0 && !owner.startsWith("java/");
         }
 
-        @Override public void visitInsn(int opcode) { mark(); super.visitInsn(opcode); }
+        @Override public void visitInsn(int opcode) {
+            mark();
+            if (opcode >= Opcodes.IRETURN && opcode <= Opcodes.RETURN) guard("leave");
+            super.visitInsn(opcode);
+        }
+
         @Override public void visitIntInsn(int opcode, int operand) { mark(); super.visitIntInsn(opcode, operand); }
         @Override public void visitVarInsn(int opcode, int index) { mark(); super.visitVarInsn(opcode, index); }
         @Override public void visitTypeInsn(int opcode, String type) { mark(); super.visitTypeInsn(opcode, type); }

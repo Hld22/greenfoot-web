@@ -55,15 +55,28 @@ final class Console extends OutputStream {
         Json.event("output").put("error", error).put("text", text).send();
     }
 
-    /** Gives the topmost project frame of a stack trace its line number back. */
+    /** Makes stack traces readable: line number of the topmost project frame, no endless repetitions. */
     private static final class ErrorStream extends PrintStream {
         private static final Pattern FRAME = Pattern.compile("(\\s*at (.+)\\.[^.(]+\\()Unknown Source(\\).*)");
         private boolean located;
+        private String previous = "";
+        private int repeated;
 
         ErrorStream(OutputStream out) throws java.io.UnsupportedEncodingException { super(out, true, "UTF-8"); }
 
-        @Override public void println(Object value) { super.println((Object) locate(String.valueOf(value))); }
-        @Override public void println(String value) { super.println(locate(String.valueOf(value))); }
+        @Override public void println(Object value) { println(String.valueOf(value)); }
+
+        @Override public synchronized void println(String value) {
+            String line = String.valueOf(value);
+            if (line.equals(previous) && line.startsWith("\tat ")) {
+                repeated++;
+                return;
+            }
+            if (repeated > 0) super.println("\t… " + repeated + " weitere gleiche Aufrufe");
+            repeated = 0;
+            previous = line;
+            super.println(locate(line));
+        }
 
         private String locate(String text) {
             Matcher frame = FRAME.matcher(text);

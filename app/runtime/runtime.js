@@ -117,43 +117,81 @@ $('ask').addEventListener('submit', event => {
 
 // ---- Sound ------------------------------------------------------------------
 
-const sounds = new Map();
-const MIME = { wav: 'audio/wav', mp3: 'audio/mpeg', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', au: 'audio/basic', aif: 'audio/aiff', aiff: 'audio/aiff' };
+// Web Audio needs only one tap to be allowed to play, also in Safari on iPads.
+let audio = null;
+const sounds = new Map();    // id -> { gain, source, playing, loop, offset, startedAt }
+const decoded = new Map();   // path -> promise of an AudioBuffer
+
+/** Has to be called while the browser handles a click, tap or key press. */
+function unlockSound() {
+  audio ??= new AudioContext();
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
+}
 
 function sound(id, action, path, volume) {
-  let audio = sounds.get(id);
-  if (!audio) {
-    if (action !== 'play' && action !== 'loop') return;
-    const bytes = files.get(path);
-    if (!bytes) return;
-    const type = MIME[path.split('.').pop().toLowerCase()] || '';
-    audio = new Audio(URL.createObjectURL(new Blob([bytes], { type })));
-    audio.addEventListener('ended', () => endSound(id));
-    audio.addEventListener('error', () => {
-      listener({ type: 'output', error: true, text: `Der Browser kann „${path}“ nicht abspielen.\n` });
-      endSound(id);
-    });
-    sounds.set(id, audio);
-  }
-  audio.volume = volume / 100;
-  if (action === 'play' || action === 'loop') {
-    audio.loop = action === 'loop';
-    audio.play().catch(error => {
-      if (error.name === 'NotAllowedError') endSound(id);
-    });
-  } else if (action === 'pause') {
-    audio.pause();
-  } else if (action === 'stop') {
+  if (action === 'stop') {
     dropSound(id);
+    return;
+  }
+  const start = action === 'play' || action === 'loop';
+  if (!sounds.has(id)) {
+    if (!start || !files.has(path)) return;
+    unlockSound();
+    const gain = audio.createGain();
+    gain.connect(audio.destination);
+    sounds.set(id, { gain, source: null, playing: false, loop: false, offset: 0, startedAt: 0 });
+  }
+  const entry = sounds.get(id);
+  entry.gain.gain.value = volume / 100;
+  if (start) {
+    entry.loop = action === 'loop';
+    playSound(id, entry, path);
+  } else if (action === 'pause') {
+    pauseSound(entry);
   }
 }
 
+async function playSound(id, entry, path) {
+  entry.playing = true;
+  if (entry.source) {
+    entry.source.loop = entry.loop;
+    return;
+  }
+  if (!decoded.has(path)) decoded.set(path, audio.decodeAudioData(files.get(path).slice().buffer));
+  let buffer;
+  try {
+    buffer = await decoded.get(path);
+  } catch {
+    listener({ type: 'output', error: true, text: `Der Browser kann „${path}“ nicht abspielen.\n` });
+    endSound(id);
+    return;
+  }
+  if (!entry.playing || entry.source || sounds.get(id) !== entry) return; // paused or stopped meanwhile
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.loop = entry.loop;
+  source.connect(entry.gain);
+  source.onended = () => { if (entry.source === source) endSound(id); };
+  source.start(0, entry.offset % buffer.duration);
+  entry.source = source;
+  entry.startedAt = audio.currentTime - entry.offset;
+}
+
+function pauseSound(entry) {
+  entry.playing = false;
+  const { source } = entry;
+  if (!source) return;
+  entry.offset = audio.currentTime - entry.startedAt;
+  entry.source = null;
+  source.stop();
+}
+
 function dropSound(id) {
-  const audio = sounds.get(id);
-  if (!audio) return;
+  const entry = sounds.get(id);
+  if (!entry) return;
   sounds.delete(id);
-  audio.pause();
-  URL.revokeObjectURL(audio.src);
+  pauseSound(entry);
+  entry.gain.disconnect();
 }
 
 function endSound(id) {
@@ -165,6 +203,8 @@ function endSound(id) {
 function stopSounds() {
   for (const id of [...sounds.keys()]) endSound(id);
 }
+
+for (const type of ['pointerup', 'keydown']) addEventListener(type, unlockSound, true);
 
 // ---- Keyboard ---------------------------------------------------------------
 
@@ -346,9 +386,11 @@ window.greenfootRuntime = {
   async load(zip, projectFiles, { world = '', speed = 50 } = {}) {
     await this.boot();
     files = projectFiles;
+    decoded.clear();
     cancelPlacing();
     const path = `/str/project-${++loads}.zip`;
-    cheerpOSAddStringFile(path, zip);
+    // The array comes from the embedding page; CheerpJ only accepts one from this window.
+    cheerpOSAddStringFile(path, new Uint8Array(zip));
     send('load', path, world, speed);
   },
   run() { send('run'); canvas.focus(); },
@@ -363,6 +405,7 @@ window.greenfootRuntime = {
     listener({ type: 'placing', active: true, className });
   },
   cancelPlacing,
+  unlockSound,
   call(id, method, args = []) { send('call', id, method, ...args); },
   remove(id) { send('remove', id); },
   inspect(id) { send('inspect', id); },

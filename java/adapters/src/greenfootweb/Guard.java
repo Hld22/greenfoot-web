@@ -23,6 +23,9 @@ public final class Guard {
     private static volatile boolean attention;
     private static volatile boolean abort;
     private static volatile boolean hold;
+    /** An act() that ends within this time after Pause is not held in the middle. */
+    static final long GRACE_NANOS = 150_000_000L;
+    private static volatile long holdSince;
     private static int count;
     private static long lastBreath = System.nanoTime();
 
@@ -37,10 +40,30 @@ public final class Guard {
         }
     }
 
+    /**
+     * Browsers run out of stack at 5000 to 8000 calls and CheerpJ then reports a
+     * wrong exception or none at all, so the guard ends a recursion before that.
+     */
+    private static final int MAX_DEPTH = 3000;
+    private static int depth;
+
+    public static void enter() {
+        if (++depth > MAX_DEPTH) checkDepth();
+        tick();
+    }
+
+    public static void leave() { depth--; }
+
+    /** Methods left by an exception are not counted down, so look at the real stack. */
+    private static void checkDepth() {
+        depth = new Throwable().getStackTrace().length;
+        if (depth > MAX_DEPTH) throw new StackOverflowError("Eine Methode ruft sich endlos selbst auf.");
+    }
+
     private static void attend() {
         if (!Engine.onSimulationThread()) return;
         if (abort) throw new ActInterruptedException("Reset");
-        if (hold) Engine.holdHere();
+        if (hold && System.nanoTime() - holdSince > GRACE_NANOS) Engine.holdHere();
         if (abort) throw new ActInterruptedException("Reset");
     }
 
@@ -69,6 +92,15 @@ public final class Guard {
         attention = false;
     }
 
+    /** Replaces System.exit(): ends the simulation and leaves the page alone. */
+    public static void exit(int status) {
+        System.out.println("System.exit(" + status + ")");
+        Engine.stop();
+        throw new ActInterruptedException();
+    }
+
+    public static void exit(Runtime runtime, int status) { exit(status); }
+
     static synchronized int classNumber(String className) {
         classNames.add(className);
         return classNames.size() - 1 & 0x7fff;
@@ -92,6 +124,7 @@ public final class Guard {
     static boolean aborting() { return abort; }
 
     static void hold(boolean on) {
+        holdSince = System.nanoTime();
         hold = on;
         attention = on || abort;
     }

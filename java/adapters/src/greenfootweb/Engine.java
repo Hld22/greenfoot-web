@@ -91,7 +91,14 @@ final class Engine {
     static void pause() {
         if (inRound || inTask) {
             Guard.hold(true);
-            simulation.interrupt(); // cut a running Greenfoot.delay() short
+            new Thread(() -> {
+                try {
+                    Thread.sleep(Guard.GRACE_NANOS / 1_000_000L + 10L);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (Guard.holding() && !held) simulation.interrupt(); // cut a running Greenfoot.delay() short
+            }, "Pause").start();
         } else {
             simulation.setPaused(true);
         }
@@ -106,6 +113,8 @@ final class Engine {
             simulation.runOnce();
         }
     }
+
+    static void stop() { simulation.setPaused(true); }
 
     static void setSpeed(int speed) { simulation.setSpeed(speed); }
 
@@ -196,6 +205,7 @@ final class Engine {
         Runnable next = nextWorld;
         nextWorld = null;
         if (next != null) next.run();
+        publishState();
     }
 
     private static void clearWorld() {
@@ -226,7 +236,10 @@ final class Engine {
                 .put("cellSize", world().getCellSize()).send();
         } catch (Throwable t) {
             Throwable cause = t instanceof InvocationTargetException ? t.getCause() : t;
-            if (cause instanceof ActInterruptedException) return; // superseded by another reset
+            if (cause instanceof ActInterruptedException) {
+                if (nextWorld == null) clearWorld(); // otherwise superseded by another reset
+                return;
+            }
             clearWorld();
             report(cause);
         } finally {
@@ -238,10 +251,11 @@ final class Engine {
     static void report(Throwable t) {
         Throwable cause = t instanceof InvocationTargetException && t.getCause() != null ? t.getCause() : t;
         cause.printStackTrace();
-        Json.event("error").put("message", cause.toString()).send();
+        Json.event("error").put("message", "Fehler im Programm, siehe Ausgabe.").send();
     }
 
     private static synchronized void publishState() {
+        if (nextWorld != null) return; // a reset passes through states nobody needs to see
         String state = held && !inTask ? "held" : running || inRound || inTask ? "running" : "paused";
         if (state.equals(publishedState)) return;
         publishedState = state;
@@ -313,7 +327,10 @@ final class Engine {
             Json.event("error").put("message", "Fehler im Programm, siehe Ausgabe.").send();
         }
 
-        @Override public void setWorld(World oldWorld, World newWorld) { }
+        @Override public void setWorld(World oldWorld, World newWorld) {
+            if (newWorld != null) Json.event("worldName").put("name", newWorld.getClass().getName()).send();
+        }
+
         @Override public void discardWorld(World world) { }
         @Override public void objectAddedToWorld(Actor actor) { }
     }

@@ -5,17 +5,22 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Executable;
+import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import org.objectweb.asm.Type;
 
 /** One loaded scenario: its files, compiled classes and class loader, all in memory. */
 final class Project {
@@ -23,6 +28,8 @@ final class Project {
     /** Class files by binary name, as produced by the compiler or shipped without source. */
     final Map<String, byte[]> classes = new TreeMap<>();
     final Properties properties = new Properties();
+    /** See {@link GuardTransformer#transform}. */
+    private final Map<String, List<String>> parameterNames = new HashMap<>();
     Loader loader;
 
     static Project read(String zipPath) throws IOException {
@@ -60,6 +67,16 @@ final class Project {
         loader = new Loader(this);
     }
 
+    /** Name of a parameter, or an empty string for methods that are not part of the project. */
+    static String parameterName(Executable e, int index) {
+        ClassLoader owner = e.getDeclaringClass().getClassLoader();
+        if (!(owner instanceof Loader)) return "";
+        String signature = e instanceof Method ? e.getName() + Type.getMethodDescriptor((Method) e)
+            : "<init>" + Type.getConstructorDescriptor((Constructor<?>) e);
+        List<String> names = ((Loader) owner).project.parameterNames.get(e.getDeclaringClass().getName() + "." + signature);
+        return names != null && index < names.size() ? names.get(index) : "";
+    }
+
     URL resource(String path) {
         String clean = path.replace('\\', '/');
         while (clean.startsWith("./")) clean = clean.substring(2);
@@ -90,7 +107,7 @@ final class Project {
         @Override protected Class<?> findClass(String name) throws ClassNotFoundException {
             byte[] data = project.classes.get(name);
             if (data == null) throw new ClassNotFoundException(name);
-            byte[] guarded = GuardTransformer.transform(data, Guard.classNumber(name));
+            byte[] guarded = GuardTransformer.transform(data, Guard.classNumber(name), project.parameterNames);
             return defineClass(name, guarded, 0, guarded.length);
         }
 

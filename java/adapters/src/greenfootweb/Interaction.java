@@ -9,7 +9,6 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -79,9 +78,10 @@ final class Interaction {
 
     private static Json signature(Executable e) {
         Json params = Json.array();
-        for (Parameter p : e.getParameters()) {
-            params.add(Json.object().put("type", p.getType().getSimpleName()).put("name", p.getName())
-                .put("supported", supported(p.getType())));
+        Class<?>[] types = e.getParameterTypes();
+        for (int i = 0; i < types.length; i++) {
+            params.add(Json.object().put("type", types[i].getSimpleName()).put("name", Project.parameterName(e, i))
+                .put("supported", supported(types[i])));
         }
         return params;
     }
