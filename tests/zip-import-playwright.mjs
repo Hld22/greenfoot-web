@@ -19,10 +19,10 @@ try {
 
   const expected = [
     "ZIP wird eingelesen",
-    "Java-Dateien trotz Syntaxfehler",
+    "Java-Quelldateien im Editor",
     "Actor-Klasse erkannt",
     "World-Klasse erkannt",
-    "Startvoraussetzungen für kompilierte Projekte erkannt",
+    "Start auch ohne vorhandene .class-Dateien freigeschaltet",
     "Binärdatei gespeichert",
     "Java-Datei bearbeitet und gespeichert",
     "Datei außerhalb Szenario-Wurzel ignoriert"
