@@ -159,3 +159,49 @@ test('images and text', async ({ ide }) => {
   await ide.page.click('#act');
   await expect(ide.output).toContainText('Text breit: true');
 });
+
+test('less common parts of the Greenfoot API', async ({ ide }) => {
+  await ide.load({
+    'Welt.java': `import greenfoot.*;
+import java.util.List;
+public class Welt extends World
+{
+    public Welt()
+    {
+        super(400, 300, 1, false);
+        setPaintOrder(Figur.class);
+        setActOrder(Figur.class);
+        GreenfootImage b = getBackground();
+        b.setColor(new Color(20, 120, 60));
+        b.fill();
+        b.setColor(Color.YELLOW);
+        b.setFont(new Font("Arial", true, false, 24));
+        b.drawString("Punkte", 20, 40);
+        b.fillOval(50, 60, 40, 40);
+        b.drawPolygon(new int[] {10, 60, 30}, new int[] {200, 200, 250}, 3);
+        b.setTransparency(200);
+        System.out.println("Farbe " + b.getColorAt(300, 200).getGreen());
+        addObject(new Figur(), 100, 100);
+        addObject(new Figur(), 104, 100);
+        List<Figur> alle = getObjects(Figur.class);
+        System.out.println("Objekte " + alle.size() + " " + getObjectsAt(100, 100, Figur.class).size() + " " + numberOfObjects());
+    }
+}
+`,
+    'Figur.java': figur(`
+        GreenfootImage i = new GreenfootImage(getImage());
+        i.scale(30, 30); i.rotate(45); i.mirrorHorizontally(); i.drawImage(getImage(), 0, 0);
+        setImage(i);
+        turnTowards(200, 100);
+        System.out.println("Nachbarn " + getNeighbours(20, true, Figur.class).size() + " " + getObjectsInRange(50, Figur.class).size() + " " + isTouching(Figur.class) + " " + intersects(this));
+        System.out.println("Zufall " + (Greenfoot.getRandomNumber(5) < 5) + " Mikro " + (Greenfoot.getMicLevel() >= 0));
+        System.out.println("Nutzer " + UserInfo.isStorageAvailable() + " " + UserInfo.getMyInfo());
+        getWorld().showText("fertig", 100, 50);
+        Greenfoot.stop();`),
+  });
+  for (const text of ['Farbe 120', 'Objekte 2 2 2']) await expect(ide.output).toContainText(text);
+  await ide.page.click('#act');
+  for (const text of ['Nachbarn 1 1 true', 'Zufall true Mikro true', 'Nutzer ']) await expect(ide.output).toContainText(text);
+  await expect(ide.status).toHaveText('Pausiert.');
+  await expect(ide.output).not.toContainText(/Error|CheerpJ/);
+});

@@ -1,14 +1,14 @@
-# Regressionstests
+# Tests
 
-- Probe 4: `../variant-a-build/probe4-site/`
-- Probe 5: `../variant-a-build/probe5-site/`
+`npm test` startet den lokalen Server und führt alle Tests aus. Internetzugang ist nötig, weil CheerpJ geladen wird.
 
-Die Probes bleiben getrennt. Ein späterer Integrationstest muss beide Fähigkeiten in einem gemeinsamen Laufzeitpfad nachweisen.
+| Datei | Prüft |
+|---|---|
+| `source.spec.js` | Quelltext- und ZIP-Funktionen, ohne Browser |
+| `runtime.spec.js` | Verhalten laufender Projekte: Reset, Pause, Endlosschleifen, Fehler, Eingaben, Klang, Greenfoot-API |
+| `ide.spec.js` | Bedienung: Editor, Objekte, Klassen, Speichern, Export, Tablet |
+| `planet.spec.js` | das Planet-Projekt, nur wenn es lokal vorhanden ist |
 
-## Greenfoot-ZIP-Import
+Einzelne Tests: `npx playwright test --project=chromium -g "Reset"`
 
-- Browser-Selbsttest: `zip-import-smoke.html`
-- Die Datei über einen lokalen HTTP-Server öffnen (nicht als `file://`), z. B. aus dem Repository-Root mit `python -m http.server 8000`.
-- Danach `http://localhost:8000/tests/zip-import-smoke.html` aufrufen und **Selbsttest starten** anklicken.
-- Der Test erzeugt selbst ein ZIP mit `project.greenfoot`, einer Actor-Klasse mit absichtlichem Syntaxfehler, einer World-Klasse und einer kleinen Binärdatei. Er prüft den Import in der eingebetteten IDE.
-- Der Test benötigt Internetzugriff auf jsDelivr, weil IDE und Test JSZip derzeit von dort laden.
+WebKit ist die Engine von Safari. Das ersetzt keinen Test auf einem echten iPad, vor allem nicht für Touch, Bildschirmtastatur, Ton und Speicherbedarf.

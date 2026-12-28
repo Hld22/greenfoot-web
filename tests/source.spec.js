@@ -57,6 +57,13 @@ test('keeps old windows-1252 projects in their encoding', async () => {
   expect(await unicode.file('P/project.greenfoot').async('string')).toContain('project.charset=UTF-8');
 });
 
+test('imports broken sources and binary files, but nothing outside the scenario', async () => {
+  const project = await Project.fromZip(await archive({ 'a/P/project.greenfoot': '', 'a/P/Kaputt.java': 'public class Kaputt extends Actor { void x( }', 'a/P/images/x.png': Buffer.from([137, 80, 0, 255]), 'draussen/fremd.txt': 'x' }));
+  expect(project.paths).toEqual(['images/x.png', 'Kaputt.java', 'project.greenfoot']);
+  expect(project.classes[0]).toMatchObject({ name: 'Kaputt', parent: 'Actor' });
+  expect([...project.files.get('images/x.png').bytes]).toEqual([137, 80, 0, 255]);
+});
+
 test('reads and writes project settings', () => {
   const project = new Project('P');
   project.setProperty('class.Käfer.image', 'käfer:1.png');

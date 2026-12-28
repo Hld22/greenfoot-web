@@ -99,7 +99,8 @@ function print(text, kind = '') {
   if (atEnd) output.scrollTop = output.scrollHeight;
 }
 
-/** Hides the frames of Greenfoot and Java itself from stack traces. */
+/** Hides notices of CheerpJ and, in stack traces, the frames of Greenfoot and Java itself. */
+const withoutNotices = text => text.replace(/^CheerpJ: [^\n]*\n/gm, '');
 const ownFrames = text => text.replace(/^\s*at (?:greenfoot|greenfootweb|java|jdk|sun)\.[^\n]*\n/gm, '');
 
 $('clearOutput').addEventListener('click', () => { $('output').replaceChildren(); });
@@ -361,7 +362,7 @@ function onEvent(event) {
       $('speed').value = event.speed;
       break;
     case 'output':
-      print(event.error ? ownFrames(event.text) : event.text, event.error ? 'error' : '');
+      print(withoutNotices(event.error ? ownFrames(event.text) : event.text), event.error ? 'error' : '');
       break;
     case 'error':
       status(event.message, 'error');
