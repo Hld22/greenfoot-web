@@ -109,7 +109,7 @@
   function showSource(path) {
     const file=importedFiles.get(path);if(!file)return;
     selectedPath=path;sourceTitle.textContent=path;
-    sourceView.value=file.text!==undefined?file.text:'[Keine Textvorschau verfügbar]\\nDateigröße: '+(file.bytes?.byteLength||0)+' Bytes\\nDateityp: '+(file.type||'unbekannt');
+    sourceView.value=file.text!==undefined?file.text:'[Keine Textvorschau verfügbar]'+String.fromCharCode(10)+'Dateigröße: '+(file.bytes?.byteLength||0)+' Bytes'+String.fromCharCode(10)+'Dateityp: '+(file.type||'unbekannt');
     sourceView.scrollTop=0;
     fileTree.querySelectorAll('.tree-item').forEach(button=>button.classList.toggle('active',button.title===path));
   }
