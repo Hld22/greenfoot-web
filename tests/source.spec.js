@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
 import { describeSource, explain, insertPrepare, validClassName } from '../app/ide/java.js';
 import { Project } from '../app/ide/project.js';
-import { tipsFor } from './learning.js';
+import { tipsFor } from '../app/ide/learning.js';
 
 test('reads class name and parent, ignoring comments and strings', () => {
   expect(describeSource('// class Falsch extends World\n/* class X */ public abstract class Käfer extends Actor {')).toEqual({ abstract: true, kind: 'class', name: 'Käfer', parent: 'Actor' });
@@ -78,7 +78,6 @@ test('rejects archives that are not scenarios', async () => {
   await expect(Project.fromZip(new File(['kein zip'], 'x.zip'))).rejects.toThrow('kein lesbares ZIP');
   await expect(Project.fromZip(await archive({ 'a.txt': 'x' }))).rejects.toThrow('kein Greenfoot-Szenario');
 });
-
 
 test('clip finds open braces and likely mistakes without reading comments as code', () => {
   const tips = tipsFor('class Käfer {\n  // }\n  void act() {\n    if (x = 2) { move(1); }\n    String s = "}";\n  }');
