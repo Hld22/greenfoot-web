@@ -197,3 +197,140 @@ test('a failed local save stays visible, protects changes and supports retry', a
   await page.click('#retrySave');
   await expect(page.locator('#storageState')).toContainText('Im Browser gespeichert');
 });
+
+test('Java keys only appear for an iPad, even if Safari requests a desktop site', async ({ page }) => {
+  await expect(page.locator('#saved')).toHaveText('Im Browser gespeichert');
+  await expect(page.locator('#ipadKeys')).toHaveCount(0);
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await page.addInitScript(() => {
+    Object.defineProperties(navigator, {
+      platform: { value: 'MacIntel' }, maxTouchPoints: { value: 5 }, userAgent: { value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' },
+    });
+  });
+  await page.reload();
+  await page.getByRole('tab', { name: 'Quelltext' }).click();
+  await expect(page.locator('#ipadKeys')).toBeVisible();
+  await page.locator('.cm-content').click();
+  await page.keyboard.insertText('move(921)');
+  await page.locator('#ipadKeys').getByText(';', { exact: true }).click();
+  await expect(page.locator('.cm-content')).toContainText('move(921);');
+  await expect(page.locator('.cm-content')).toBeFocused();
+  await page.click('#storageInfo');
+  await page.uncheck('#showKeys');
+  await page.click('#closeStorage');
+  await expect(page.locator('#ipadKeys')).toBeHidden();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Quelltext' }).click();
+  await page.click('#storageInfo');
+  await expect(page.locator('#showKeys')).not.toBeChecked();
+  await page.check('#showKeys');
+  await page.click('#closeStorage');
+  await expect(page.locator('#ipadKeys')).toBeVisible();
+  expect(await page.evaluate(async () => {
+    const { isIPad } = await import('./ipad.js');
+    return [['iPad', 'iPad', 5], ['Macintosh', 'MacIntel', 0], ['Windows', 'Win32', 10],
+      ['Android', 'Linux', 10], ['iPhone', 'iPhone', 5]].map(([userAgent, platform, maxTouchPoints]) => isIPad({ userAgent, platform, maxTouchPoints }));
+  })).toEqual([true, false, false, false, false]);
+});
+
+test('method navigation and classroom questions use the open class without editing it', async ({ page }) => {
+  await page.click('#fileTitle');
+  await page.getByRole('menuitem', { name: /laufe\(int richtung\)/ }).click();
+  await expect(page.locator('.cm-activeLine')).toContainText('private void laufe');
+  await page.click('#clip');
+  await page.click('#quiz');
+  const box = page.locator('#quizDialog');
+  await expect(box.locator('pre')).toHaveText('turn(90);');
+  await box.getByText('Nach oben').click();
+  await expect(box.locator('[role=status]')).toContainText('Vierteldrehung');
+  await expect(box.getByText('Weiter')).toBeHidden();
+  await box.getByText('Nach unten').click();
+  await expect(box.locator('[role=status]')).toContainText('Richtig');
+  await box.getByText('Weiter').click();
+  await expect(box).toContainText('Übungsbeispiel');
+  await box.getByText('Schließen').click();
+  await page.getByText('Garten', { exact: true }).click();
+  await page.click('#quiz');
+  await expect(box.locator('pre')).toHaveText('super(12, 8, 50);');
+  await box.getByText('(11, 7)').click();
+  await box.getByText(/Zu Zeile/).click();
+  await expect(page.locator('.cm-activeLine')).toContainText('super(12, 8, 50);');
+  await expect(page.locator('.item.dirty')).toHaveCount(0);
+});
+
+test('a named checkpoint survives reload and restores all files into a separate project', async ({ page }) => {
+  await page.click('#history');
+  await page.fill('#historyDialog input', 'Vor der Änderung');
+  await page.click('#historyDialog .primary');
+  await expect(page.locator('.checkpoint')).toContainText('Vor der Änderung');
+  await page.getByText('Schließen', { exact: true }).click();
+  await replace(page, 'class Kaefer extends Actor { void act(){ /* später */ } }');
+  await expect(page.locator('#saved')).toHaveText('Im Browser gespeichert');
+  await page.reload();
+  await page.click('#storageInfo');
+  await page.click('#openHistory');
+  await page.getByText('Als Kopie öffnen').click();
+  await expect(page.locator('#projectName')).toHaveText('Käfergarten (Kopie)');
+  await expect(page.locator('.cm-content')).toContainText('Greenfoot.isKeyDown');
+  await expect(page.locator('#saved')).toHaveText('Im Browser gespeichert');
+  expect(await page.evaluate(async () => {
+    const { storage } = await import('./project.js');
+    const all = await storage.list();
+    const [original, copy] = await Promise.all(['Käfergarten', 'Käfergarten (Kopie)'].map(n => storage.load(all.find(p => p.name === n).id)));
+    const same = original.paths.filter(path => original.files.get(path).bytes).every(path =>
+      copy.files.get(path).bytes.every((byte, i) => original.files.get(path).bytes[i] === byte));
+    return [original.text('Kaefer.java').includes('später'), copy.paths.some(p => p.endsWith('.pdf')), same, (await storage.history(copy.id)).length];
+  })).toEqual([true, true, true, 0]);
+});
+
+test('checkpoint retention is per project and repeated translations leave space for older versions', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { storage, Project } = await import('./project.js');
+    const p = new Project('Übung');
+    p.addBytes('datei.png', new Uint8Array([0, 1, 2]));
+    for (let i = 0; i < 4; i++) {
+      p.setText('A.java', 'class A' + i + ' {}');
+      await storage.checkpoint(p.id, p.snapshot(), 'Test ' + i);
+      await storage.checkpoint(p.id, p.snapshot());
+    }
+    const duplicate = await storage.checkpoint(p.id, p.snapshot());
+    p.addBytes('datei.png', new Uint8Array([0, 1, 3]));
+    await storage.checkpoint(p.id, p.snapshot());
+    const all = await storage.history(p.id);
+    await storage.forget(p.id, all[0].key);
+    const count = (await storage.history(p.id)).length;
+    await storage.remove(p.id);
+    return [duplicate, all.filter(e => e.label).map(e => e.label), all.filter(e => !e.label).map(e => e.files.get('A.java').text),
+      all[1].files.get('datei.png').bytes[2], count, (await storage.history(p.id)).length];
+  });
+  expect(result).toEqual([false, ['Test 2', 'Test 1', 'Test 0'], ['class A3 {}', 'class A3 {}', 'class A2 {}'], 2, 5, 0]);
+});
+
+test('existing projects from the first database version keep their files and last project link', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL });
+  try {
+    await page.route('https://cjrtnc.leaningtech.com/**', route => route.abort());
+    await page.goto('/app/ide/icon.svg');
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open('greenfoot-web', 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore('projects', { keyPath: 'id' }).put({
+          id: 'vorher', name: 'Altes Projekt', updated: 1,
+          files: new Map([['Alt.java', { text: 'class Alt {}', encoding: 'utf-8', eol: '\n' }]]),
+        });
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        localStorage.setItem('greenfoot-web:last', 'vorher');
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    }));
+    await page.goto('/app/ide/');
+    await expect(page.locator('#projectName')).toHaveText('Altes Projekt');
+    await expect(page.locator('.cm-content')).toContainText('class Alt {}');
+    await page.click('#history');
+    await page.click('#historyDialog .primary');
+    await expect(page.locator('.checkpoint')).toHaveCount(1);
+  } finally { await page.close(); }
+});

@@ -118,6 +118,11 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
   return {
     get path() { return current; },
     applyTheme() { view.dispatch({ effects: theme.reconfigure(look()) }); },
+    insertKey(key) {
+      if (view.state.readOnly) return;
+      view.dispatch({ ...view.state.replaceSelection(key), scrollIntoView: true, userEvent: 'input.type' });
+      view.focus();
+    },
     insertSemicolon(at) {
       view.dispatch({ changes: { from: at, insert: ';' }, selection: { anchor: at + 1 }, scrollIntoView: true, userEvent: 'input.fix' });
       view.focus();
@@ -159,7 +164,8 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
     focus() { view.focus(); },
     complete() { view.focus(); startCompletion(view); },
     get tree() { return syntaxTree(view.state); },
-    get line() { return view.state.doc.lineAt(view.state.selection.main.head).number; },
+    lineAt(offset) { return view.state.doc.lineAt(offset).number; },
+    get line() { return this.lineAt(view.state.selection.main.head); },
   };
 }
 

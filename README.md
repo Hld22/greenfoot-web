@@ -16,6 +16,13 @@ Greenfoot im Browser, ohne Installation: Projekte öffnen, Java schreiben, über
 
 [Eigene Projekte mit Arbeitsblättern vorbereiten](projects/README.md) · [Daten und Lizenzen](https://hld22.github.io/greenfoot-web/licenses/)
 
+## Mit dem eigenen Code lernen
+
+- Klicke auf den Dateinamen über dem Editor. Wähle eine Methode oder einen Konstruktor, um direkt zur Definition zu springen.
+- Öffne „Tipps“ und dann „Lerncheck“. Bei passenden Aufrufen von `move`, `turn` oder `super` startet der Lerncheck mit einer Vorhersage zu deinem Code. Der Link zur Zeile führt dich zurück. Übungsbeispiele zu Bedingungen, Schleifen und Attributen erklären die Lösung. Es werden keine Antworten gespeichert.
+- Öffne „Verlauf“ unter „Klassen“ oder über den Speicherstatus. Die IDE behält bis zu drei automatisch gesicherte Stände nach erfolgreichem Übersetzen. Mit „Stand merken“ kannst du drei weitere Stände selbst benennen, auch wenn der Code noch Fehler enthält. „Als Kopie öffnen“ erhält dein bisheriges Projekt. Mit dem Projekt löschst du auch seinen Verlauf. Eine ZIP enthält nur den aktuellen Stand.
+- Auf dem iPad gibt es bei Java-Dateien eine Leiste für Klammern, Semikolon und weitere Zeichen. Du kannst sie über den Speicherstatus ausblenden, etwa mit externer Tastatur.
+
 ## Speichern auf dem iPad
 
 Projekte mit Quelltexten, Bildern, Klängen und PDFs bleiben in der lokalen Browserdatenbank (IndexedDB). Schüleränderungen erzeugen weder GitHub-Dateien noch Commits. Öffne die IDE im selben Browserprofil, um dort weiterzuarbeiten. Jede Person sollte ein eigenes Profil haben.

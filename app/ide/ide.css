@@ -255,3 +255,36 @@ body.reading #worldPanel { display: flex; position: fixed; left: -200vw; width: 
   header strong { display: none; }
   #projectName { max-width: calc(100% - 222px); }
 }
+
+/* Device-local tools */
+#history { width: 100%; text-align: left; padding: 11px 13px; font-weight: 600; color: var(--muted); border-top: 1px solid var(--line); border-radius: 0; }
+#history:hover { background: var(--hover); }
+#historyDialog { width: min(520px, 94vw); overflow-wrap: anywhere; }
+#historyDialog .bookmark, .checkpoint { display: flex; align-items: center; gap: 6px; }
+#historyDialog .bookmark input { min-width: 0; }
+#historyDialog button { flex-shrink: 0; }
+.checkpoint { padding: 7px 0; border-top: 1px solid var(--line); }
+.checkpoint div { flex: 1; min-width: 0; }
+.checkpoint small { display: block; }
+#storageDialog .buttons { flex-wrap: wrap; }
+#storageDialog #showKeys { width: 20px; min-height: 20px; vertical-align: middle; accent-color: var(--accent); }
+#ipadKeys { flex: none; display: flex; overflow-x: auto; gap: 4px; background: var(--bg); padding: 4px; border-top: 1px solid var(--line); }
+#ipadKeys button { flex: 1 0 42px; min-height: 42px; padding: 0; font: 600 18px ui-monospace, monospace; touch-action: manipulation; }
+#ipadKeys button:active { background: var(--selected); }
+.ipad-typing #ipadKeys { order: 1; }
+.ipad-typing #messages { min-height: 42px; height: 22%; }
+.ipad-typing footer { display: none; }
+#fileTitle { min-height: 28px; padding: 0 3px; font-weight: 600; }
+#fileTitle:disabled { opacity: 1; }
+#fileTitle:enabled::after { content: ' ▾'; color: var(--accent); }
+#fileTitle:enabled:hover { background: var(--hover); }
+@media (max-width: 420px) {
+  #historyDialog { padding: 13px; }
+  .checkpoint button { padding: 5px 7px; font-size: 13px; }
+}
+#quizDialog h2 { margin-bottom: 8px; }
+#quizDialog pre { background: var(--bg); border-left: 3px solid var(--accent); padding: 12px; line-height: 1.5; overflow: auto; }
+#quizDialog .answers { display: grid; gap: 6px; }
+#quizDialog .answers button { min-height: 40px; text-align: left; }
+#quizDialog .correct { background: var(--selected); opacity: 1; border-color: var(--accent); }
+#quizDialog .correct::before { content: '✓ '; }

@@ -52,6 +52,11 @@ export class Project {
     this.files = files; // path -> { bytes } or { text, encoding, eol }
   }
 
+  /** Capture the exact sources given to javac. Binary files are replaced, never edited in place. */
+  snapshot() {
+    return new Map([...this.files].map(([path, file]) => [path, { ...file }]));
+  }
+
   // ---- Files
 
   get paths() { return [...this.files.keys()].sort((a, b) => a.localeCompare(b, 'de')); }
@@ -175,8 +180,11 @@ let database;
 
 function open() {
   return database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('greenfoot-web', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' });
+    const request = indexedDB.open('greenfoot-web', 2);
+    request.onupgradeneeded = event => {
+      if (event.oldVersion < 1) request.result.createObjectStore('projects', { keyPath: 'id' });
+      request.result.createObjectStore('history');
+    };
     request.onsuccess = () => {
       const db = request.result;
       db.onversionchange = () => { db.close(); database = null; };
@@ -190,11 +198,11 @@ function open() {
   });
 }
 
-async function transact(mode, action) {
+async function transact(mode, action, stores = ['projects']) {
   const db = await open();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction('projects', mode);
-    const request = action(transaction.objectStore('projects'));
+    const transaction = db.transaction(stores, mode);
+    const request = action(...stores.map(name => transaction.objectStore(name)));
     transaction.oncomplete = () => resolve(request.result);
     transaction.onerror = transaction.onabort = () => reject(transaction.error);
   });
@@ -210,5 +218,66 @@ export const storage = {
     const all = await transact('readonly', store => store.getAll());
     return all.map(({ id, name, updated }) => ({ id, name, updated })).sort((a, b) => b.updated - a.updated);
   },
-  remove: id => transact('readwrite', store => store.delete(id)),
+  remove: id => transact('readwrite', (projects, history) => {
+    history.delete(id);
+    return projects.delete(id);
+  }, ['projects', 'history']),
+  async history(id) {
+    return await transact('readonly', store => store.get(id), ['history']) || [];
+  },
+  forget(id, key) {
+    return updateHistory(id, entries => entries.filter(entry => entry.key !== key));
+  },
+  checkpoint(id, files, label = '') {
+    return updateHistory(id, entries => {
+      const manual = entries.filter(entry => entry.label);
+      if (label && manual.length >= 3) return null;
+      // Structured cloning preserves shared references within one record.
+      // Keep just one copy of unchanged images, sounds and PDFs in the history.
+      for (const [path, file] of files) {
+        if (!file.bytes) continue;
+        const old = entries.map(e => e.files.get(path)).find(f => sameBytes(f?.bytes, file.bytes));
+        if (old) files.set(path, old);
+      }
+      if (!label) {
+        const previous = entries.find(e => !e.label);
+        if (previous && sameFiles(previous.files, files)) return null;
+        entries = entries.filter(e => e.label || !sameFiles(e.files, files));
+      }
+      const entry = { key: crypto.randomUUID(), time: Date.now(), label, files };
+      let automatic = 0;
+      return [entry, ...entries].filter(e => e.label || ++automatic <= 3);
+    });
+  },
 };
+
+function sameBytes(a, b) {
+  if (a?.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function sameFiles(a, b) {
+  return a.size === b.size && [...a].every(([path, file]) => {
+    const other = b.get(path);
+    return other && (file.bytes ? file === other :
+      file.text === other.text && file.encoding === other.encoding && file.eol === other.eol);
+  });
+}
+
+// Read, cap and replace in a single transaction, including concurrent tabs.
+async function updateHistory(id, update) {
+  let changed = false;
+  await transact('readwrite', store => {
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const entries = update(request.result || []);
+      if (!entries) return;
+      if (entries.length) store.put(entries, id);
+      else store.delete(id);
+      changed = true;
+    };
+    return request;
+  }, ['history']);
+  return changed;
+}

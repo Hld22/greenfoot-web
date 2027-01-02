@@ -43,6 +43,7 @@
         <div id="fileList"></div>
         <button id="addFile" class="small" disabled>Dateien hinzufügen …</button>
       </details>
+      <button id="history" class="quiet" disabled>Verlauf</button>
       <details id="legend">
         <summary>Farben im Code</summary>
         <ul><li class="scope-class">Klasse</li><li class="scope-method">Methode oder Konstruktor</li><li class="scope-branch">Entscheidung oder Block</li><li class="scope-loop">Schleife</li></ul>
@@ -50,7 +51,7 @@
       </details>
     </section>
     <section id="editor" aria-label="Quelltext">
-      <h2><span id="fileTitle">Quelltext</span> <button id="complete" class="small" title="Vorschläge anzeigen (Strg + Leertaste)" disabled>Vorschläge</button>
+      <h2><button id="fileTitle" class="quiet" aria-haspopup="menu" title="Zu einer Methode springen" disabled>Quelltext</button> <button id="complete" class="small" title="Vorschläge anzeigen (Strg + Leertaste)" disabled>Vorschläge</button>
         <button id="compile" class="small" disabled title="Strg+S">Übersetzen</button></h2>
       <div id="code"></div>
       <div id="preview" hidden></div>
@@ -71,7 +72,7 @@
         </h2>
         <div id="tips" hidden>
           <div id="tipText" aria-live="polite"></div>
-          <div class="tip-actions"><button id="tipLine" class="small"></button><button id="tipNext" class="small"></button></div>
+          <div class="tip-actions"><button id="tipLine" class="small"></button><button id="tipNext" class="small"></button><button id="quiz" class="small">Lerncheck</button></div>
           <small class="muted">Die Büroklammer prüft deinen Code mit lokalen Regeln. Mit „Übersetzen“ bekommst du die Java-Fehler.</small>
         </div>
         <div id="output" role="log" tabindex="0"></div>
@@ -123,9 +124,11 @@
     <p>Die IDE speichert das Projekt in diesem Browserprofil. Deine Änderungen werden nicht an GitHub gesendet. Wer dasselbe Profil nutzt, kann deine Projekte öffnen.</p>
     <p>Wenn du Websitedaten löschst oder privat surfst, können Projekte verloren gehen. Sichere wichtige Arbeit zusätzlich als ZIP.</p>
     <p><strong>Auf dem iPad</strong><br>Wähle für lokale Downloads in den Safari-Einstellungen unter „Downloads“ den Ort „Auf meinem iPad“. Die ZIP findest du dann in der App „Dateien“.</p>
+    <label hidden><input type="checkbox" id="showKeys" checked> Java-Zeichenleiste auf dem iPad anzeigen</label>
     <p id="persistenceStatus" class="muted" role="status"></p>
     <button id="persist" hidden>Dauerhaften Speicher anfragen</button>
     <div class="buttons">
+      <button id="openHistory">Verlauf</button>
       <button id="closeStorage">Schließen</button>
       <button id="retrySave" hidden>Erneut speichern</button>
       <button id="backup" class="primary">ZIP sichern</button>
