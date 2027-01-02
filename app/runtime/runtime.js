@@ -13,6 +13,15 @@ let loads = 0;
 let state = 'paused';        // 'paused' | 'running' | 'held'
 let placing = null;          // { className, constructor, args } while an object waits for a click
 
+// Only resize the display. Pixel data and pointer coordinates stay in world units.
+let zoom = 1;
+const stage = $('stage');
+function fitWorld() {
+  const fit = Math.min(1, (stage.offsetWidth - 16) / canvas.width, (stage.offsetHeight - 16) / canvas.height);
+  if (fit > 0) canvas.style.width = (canvas.width * fit * zoom) + 'px';
+}
+new ResizeObserver(fitWorld).observe(stage);
+
 // ---- Commands to Java -------------------------------------------------------
 
 const queue = [];
@@ -47,6 +56,7 @@ const natives = {
     if (!frame || frame.width !== width || frame.height !== height) {
       canvas.width = width;
       canvas.height = height;
+      fitWorld();
       frame = context.createImageData(width, height);
       frameWords = new Uint32Array(frame.data.buffer);
     }
@@ -410,6 +420,7 @@ window.greenfootRuntime = {
   remove(id) { send('remove', id); },
   inspect(id) { send('inspect', id); },
   saveWorld() { send('saveWorld'); },
+  setZoom(percent) { zoom = Math.max(.5, Math.min(1.5, percent / 100)); fitWorld(); },
   showKeys(visible) { $('pad').hidden = !visible; },
   get menuPosition() { return menuAt; },
   get state() { return state; },

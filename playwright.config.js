@@ -13,8 +13,8 @@ export default defineConfig({
   webServer: { command: 'node tools/serve.mjs 8137', url: 'http://127.0.0.1:8137/app/ide/', reuseExistingServer: !process.env.CI },
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },
-    { name: 'firefox', use: devices['Desktop Firefox'], testMatch: /(runtime|ide)\.spec\.js/ },
+    { name: 'firefox', use: devices['Desktop Firefox'], testMatch: /(runtime|ide|learning)\.spec\.js/ },
     // The engine of Safari, as on iPads.
-    { name: 'webkit', use: devices['Desktop Safari'], testMatch: /(runtime|ide)\.spec\.js/ },
+    { name: 'webkit', use: devices['Desktop Safari'], testMatch: /(runtime|ide|learning)\.spec\.js/ },
   ],
 });

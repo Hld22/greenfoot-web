@@ -130,3 +130,91 @@ dialog td { padding: 5px 6px; border-bottom: 1px solid var(--line); overflow-wra
   header strong, #saved, footer span { display: none; }
   header nav button { padding-inline: 9px; }
 }
+
+/* Learning tools */
+header strong { display: flex; align-items: center; gap: 9px; }
+header nav { flex-shrink: 0; }
+#classes details { border-top: 1px solid var(--line); padding: 6px; }
+#classes summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 7px; border-radius: 6px; }
+#classes summary:hover { background: var(--hover); }
+#classes #classList details { border: 0; padding: 0; }
+#classes #classList summary { font-size: 13px; }
+#fileList { padding: 0; }
+#fileCount { font-weight: normal; font-size: 12px; }
+#addFile { margin: 8px; }
+#legend ul { list-style: none; margin: 4px; padding: 0; font-size: 13px; }
+#legend li { padding: 6px 10px; margin-block: 4px; }
+#legend small { display: block; padding: 4px 8px; color: var(--muted); }
+.scope-class { --tint: #299654; }
+.scope-method { --tint: #3674e0; }
+.scope-branch { --tint: #db8609; }
+.scope-loop { --tint: #ae4ecf; }
+#code .cm-line[class*="scope-"], #legend li {
+  background-color: color-mix(in srgb, var(--tint) 8%, transparent);
+  box-shadow: inset 3px 0 color-mix(in srgb, var(--tint) 50%, transparent);
+}
+#code .cm-line.scope-open { border-radius: 5px 5px 0 0; }
+#code .cm-line.scope-close { border-radius: 0 0 5px 5px; }
+#code .cm-line.cm-activeLine { background-image: linear-gradient(#8099aa20, #8099aa20); }
+#code .cm-foldPlaceholder { background: var(--selected); color: var(--text); padding-inline: 8px; border-radius: 6px; }
+#code .cm-tooltip-autocomplete { max-width: min(460px, 85vw); }
+#code .cm-completionDetail { opacity: .8; }
+#code .cm-foldGutter .cm-gutterElement { cursor: pointer; padding-inline: 3px; }
+#messages h2 { gap: 5px; padding-block: 5px; }
+#messages #showOutput { margin-left: 0; }
+#messages #clearOutput { margin-left: auto; }
+#clip { display: inline-flex; gap: 4px; align-items: center; padding-block: 0; }
+#clip svg { color: var(--accent); }
+#tips { overflow: auto; padding: 9px 14px; }
+#tipText p { margin: .25em 0; overflow-wrap: anywhere; }
+.tip-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#controls input { width: clamp(72px, 8vw, 125px); accent-color: var(--accent); margin: 0; }
+#zoomValue { min-width: 3.2em; font-variant-numeric: tabular-nums; }
+#controls { gap: 10px 14px; font-size: 13px; }
+#controls button { min-width: 70px; }
+#controls label { font-size: 12px; }
+
+/* The worksheet takes the place of the running world. Keep the iframe mounted. */
+#sheetPanel, #sheetView { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+#sheetView, #sheetDocument { flex: 1; min-height: 0; }
+#sheetDocument object { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
+#sheetPanel h2 { flex-wrap: wrap; }
+#sheetSelect { flex: 1; min-width: 80px; max-width: 100%; }
+#sheetEmpty, #sheetDocument p { margin: 24px auto; max-width: 36em; padding-inline: 18px; color: var(--muted); }
+#sheetLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; padding: 5px 12px; }
+#sheetLinks a, #sheetDocument a { color: var(--text); }
+#removeSheet { margin-left: auto; }
+body.reading #worldPanel { display: flex; position: fixed; left: -200vw; width: 48vw; height: 75vh; }
+@media (max-width: 1100px) {
+  #saved { display: none; }
+}
+@media (max-width: 1000px) {
+  body.reading main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.reading #editor { display: flex; }
+  body.reading #worldPanel { width: 100vw; }
+  header strong { font-size: 14px; }
+  header nav { gap: 4px; }
+  header nav button { padding-inline: 7px; font-size: 13px; }
+}
+@media (max-width: 720px) {
+  header { gap: 3px 8px; padding: 5px 8px; flex-wrap: wrap; }
+  #projectName { max-width: 100%; min-height: 26px; padding: 2px 6px; }
+  header nav { width: 100%; }
+  header nav button { flex: auto; padding-inline: 3px; font-size: 12px; }
+  footer { padding-inline: 6px; gap: 6px; font-size: 10px; }
+  footer button { font-size: 10px; padding-inline: 0; }
+  #tabs button { min-height: 34px; padding: 3px; }
+  body.reading main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
+  body.reading #messages { height: 30%; min-height: 70px; }
+  #sheetLinks { gap: 4px 10px; font-size: 12px; padding: 2px 6px; }
+  h2 { padding: 4px 6px; gap: 4px; min-height: 37px; }
+  button.small { font-size: 12px; padding-inline: 6px; }
+  #worldPanel h2 { flex-wrap: wrap; }
+  #worldSelect { max-width: 32%; }
+}
+@media (max-height: 530px) {
+  #messages { min-height: 65px; }
+  footer { display: none; }
+  #controls { gap: 4px; padding: 5px; }
+  #controls button { min-width: 50px; }
+}

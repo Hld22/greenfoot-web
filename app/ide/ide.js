@@ -1,7 +1,9 @@
 // Greenfoot Web: connects project, editor and runtime.
 import { $, el, showMenu, dialog, confirmDialog } from './ui.js';
+import { tipsFor } from './learning.js';
+import { worksheets } from './worksheets.js';
 import { createEditor } from './editor.js';
-import { Project, storage, baseName, isImage, isSound } from './project.js';
+import { Project, storage, isImage, isSound, isWorksheet } from './project.js';
 import { classTemplate, explain, insertPrepare, maskJava, validClassName } from './java.js';
 
 const EXAMPLES = '../../projects/examples/';
@@ -32,7 +34,7 @@ function refresh() {
   const loaded = !!project;
   const working = phase === 'booting' || phase === 'compiling';
   const running = isRunning();
-  for (const id of ['export', 'newClass', 'addFile']) $(id).disabled = !loaded;
+  for (const id of ['export', 'newClass', 'addFile', 'worksheets']) $(id).disabled = !loaded;
   $('compile').disabled = !loaded || working;
   // With changed sources the buttons compile first, so they stay usable without a world.
   const usable = loaded && !working && (!!world || dirty.size > 0 || !compiled);
@@ -47,6 +49,7 @@ function refresh() {
 }
 
 function selectTab(name) {
+  if (name !== 'editor' && matchMedia('(max-width: 1000px)').matches) sheets.close();
   document.body.dataset.tab = name;
   for (const tab of document.querySelectorAll('#tabs button')) tab.setAttribute('aria-selected', tab.dataset.tab === name);
 }
@@ -128,17 +131,71 @@ const editor = createEditor($('code'), {
   onChange(path, text) {
     if (!project || project.text(path) === text) return;
     project.setText(path, text);
-    if (path.endsWith('.java')) markDirty(path);
+    if (path.endsWith('.java')) {
+      markDirty(path);
+      if (!$('tips').hidden) {
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(() => showTips(true), 300);
+      }
+    }
     scheduleSave();
   },
   onSave: () => compile(),
   classNames: () => (project?.classes || []).map(c => c.name),
-  methodNames: () => {
-    const names = new Set();
-    for (const c of project?.classes || []) {
-      for (const match of maskJava(project.text(c.path)).matchAll(/\b(?:void|boolean|int|double|float|long|char|String|[A-Z]\w*)\s+([a-zäöü_]\w*)\s*\([^)]*\)\s*\{/g)) names.add(match[1]);
+  methodNames(path) {
+    const classes = new Map(project.classes.map(c => [c.name, c]));
+    const signatures = new Set();
+    let name = path.slice(0, -5);
+    while (classes.has(name)) {
+      const c = classes.get(name);
+      classes.delete(name); // stop on cyclic inheritance
+      const code = maskJava(project.text(c.path));
+      for (const match of code.matchAll(/(?:^|[;{}])\s*((?:(?:public|protected|private|static|final|synchronized)\s+)*)(?:[\p{L}_$][\p{L}\p{N}_$.]*(?:<[^{};]+>)?(?:\[\])?)\s+([\p{L}_$][\p{L}\p{N}_$]*\s*\([^(){};]*\))\s*(?=\{)/gu)) {
+        if (c.path === path || !match[1].includes('private')) signatures.add(match[2].replace(/\s+/g, ' ').replace(' (', '('));
+      }
+      name = c.parent;
     }
-    return [...names];
+    return [...signatures];
+  },
+});
+
+let tipTimer;
+function showTips(visible) {
+  clearTimeout(tipTimer);
+  const active = visible && !!selected?.endsWith('.java');
+  $('clip').setAttribute('aria-pressed', String(active));
+  $('showOutput').setAttribute('aria-pressed', String(!active));
+  $('tips').hidden = !active;
+  $('output').hidden = $('clearOutput').hidden = active;
+  if (!active) return;
+  const path = selected;
+  const tips = tipsFor(project.text(path), dirty.has(path) ? [] : problems.filter(d => d.file === path), editor.line);
+  function display(index) {
+    const tip = tips[index];
+    $('tipText').replaceChildren(el('strong', {}, tip.title), el('p', {}, tip.text));
+    $('tipLine').hidden = !tip.line;
+    $('tipLine').textContent = 'Zu Zeile ' + tip.line;
+    $('tipLine').onclick = () => { selectTab('editor'); editor.goTo(tip.line); };
+    $('tipNext').hidden = tips.length < 2;
+    $('tipNext').textContent = `Weiter (${index + 1}/${tips.length})`;
+    $('tipNext').onclick = () => display((index + 1) % tips.length);
+    $('tips').scrollTop = 0;
+  }
+  display(0);
+}
+function learningControls() {
+  $('clip').disabled = $('complete').disabled = !selected?.endsWith('.java');
+  showTips(!$('tips').hidden);
+}
+$('showOutput').onclick = () => showTips(false);
+$('clip').onclick = () => showTips($('tips').hidden);
+$('complete').onclick = () => editor.complete();
+
+const sheets = worksheets({
+  getProject: () => project, pickFile, add: addProjectFile, remove: deleteFile,
+  onOpen() {
+    if (isRunning()) runtime.pause();
+    selectTab('editor');
   },
 });
 
@@ -166,11 +223,13 @@ function select(path) {
   } else {
     showPreview(path, file.bytes);
   }
+  learningControls();
   for (const item of document.querySelectorAll('.item[data-path]')) item.classList.toggle('active', item.dataset.path === path);
 }
 
 function deselect() {
   selected = null;
+  learningControls();
   editor.clear();
   $('fileTitle').textContent = 'Quelltext';
   $('code').hidden = false;
@@ -205,12 +264,18 @@ function renderClasses() {
   const known = new Set(classes.map(c => c.name));
   const broken = new Set(problems.filter(p => p.severity === 'error').map(p => p.file));
   const shown = new Set();
-  const rows = [];
+  const groups = [];
+  let rows;
+  function group(label) {
+    const old = [...list.children].find(entry => entry.dataset.group === label);
+    rows = el('details', { open: old?.open ?? true, dataset: { group: label } }, el('summary', {}, label));
+    groups.push(rows);
+  }
   const add = (parent, depth) => {
     for (const c of classes.filter(c => c.parent === parent && !shown.has(c.name))) {
       shown.add(c.name);
       const image = project.imageOf(c.name);
-      rows.push(el('div', { className: `item${c.path === selected ? ' active' : ''}${broken.has(c.path) ? ' broken' : ''}${dirty.has(c.path) ? ' dirty' : ''}`, dataset: { path: c.path }, style: `padding-left:${depth * 14}px`, oncontextmenu: event => { event.preventDefault(); classMenu(c, event.clientX, event.clientY); } },
+      rows.append(el('div', { className: `item${c.path === selected ? ' active' : ''}${broken.has(c.path) ? ' broken' : ''}${dirty.has(c.path) ? ' dirty' : ''}`, dataset: { path: c.path }, style: `padding-left:${depth * 14}px`, oncontextmenu: event => { event.preventDefault(); classMenu(c, event.clientX, event.clientY); } },
         el('button', { className: 'name', onclick: () => { select(c.path); selectTab('editor'); } }, image ? el('img', { src: urlOf(image), alt: '' }) : null, el('span', {}, c.name)),
         el('button', { className: 'more', title: `Aktionen für ${c.name}`, 'aria-label': `Aktionen für ${c.name}`, onclick: event => {
           const box = event.currentTarget.getBoundingClientRect();
@@ -220,21 +285,24 @@ function renderClasses() {
     }
   };
   for (const base of ['World', 'Actor']) {
-    rows.push(el('div', { className: 'item base' }, base));
+    group(base);
     add(base, 1);
   }
   const others = classes.filter(c => !shown.has(c.name) && !known.has(c.parent));
-  if (others.length) {
-    rows.push(el('div', { className: 'item base' }, 'Andere Klassen'));
+  if (shown.size < classes.length) {
+    group('Andere Klassen');
     for (const parent of new Set(others.map(c => c.parent))) add(parent, 1);
+    // Cycles are compilation errors, but their sources must still be editable.
+    for (const c of classes) if (!shown.has(c.name)) add(c.parent, 1);
   }
   const top = list.scrollTop;
-  list.replaceChildren(...rows);
+  list.replaceChildren(...groups);
   list.scrollTop = top;
 }
 
 function renderFiles() {
-  const paths = project ? project.paths.filter(p => !p.startsWith('doc/') && !(p.endsWith('.java') && !p.includes('/')) && p !== 'project.greenfoot') : [];
+  const paths = project ? project.paths.filter(p => !isWorksheet(p) && !/\.(?:class|ctxt|jar)$/i.test(p) && !p.startsWith('doc/') && !(p.endsWith('.java') && !p.includes('/')) && p !== 'project.greenfoot') : [];
+  $('fileCount').textContent = paths.length ? '(' + paths.length + ')' : '';
   $('fileList').replaceChildren(...paths.map(path => el('div', { className: `item${path === selected ? ' active' : ''}`, dataset: { path } },
     el('button', { className: 'name', title: path, onclick: () => { select(path); selectTab('editor'); } }, isImage(path) ? el('img', { src: urlOf(path), alt: '' }) : null, el('span', {}, path)),
     el('button', { className: 'more', title: `Aktionen für ${path}`, 'aria-label': `Aktionen für ${path}`, onclick: event => {
@@ -258,6 +326,7 @@ let worldShown = () => {};
 function connectRuntime() {
   runtime = frame.contentWindow.greenfootRuntime;
   runtime.connect(onEvent);
+  runtime.setZoom(Number($('zoom').value));
   runtime.showKeys($('keys').getAttribute('aria-pressed') === 'true');
 }
 
@@ -290,8 +359,9 @@ async function translate() {
   refresh();
   try {
     await runtimeReady();
+    if (target !== project) return { shown: false };
+    dirty.clear(); // forRuntime snapshots synchronously, then packs asynchronously
     const { zip, files } = await target.forRuntime();
-    dirty.clear();
     const done = new Promise((resolve, reject) => { compileDone = { resolve, reject }; });
     const shown = new Promise(resolve => { worldShown = resolve; });
     await runtime.load(zip, files, { world: wanted, speed: Number($('speed').value) });
@@ -301,6 +371,7 @@ async function translate() {
     problems = result.diagnostics.map(d => ({ ...d, text: [explain(d), d.message].filter(Boolean).join('\n') }));
     phase = result.ok ? 'ready' : 'failed';
     showProblems();
+    showTips(false);
     renderClasses();
     const worlds = result.classes.filter(c => c.kind === 'world' && c.constructors.some(params => !params.length));
     $('worldSelect').hidden = worlds.length < 2;
@@ -329,7 +400,7 @@ async function translate() {
 /** Runs an action on an up-to-date world, compiling first if needed. */
 async function withWorld(action) {
   if ((dirty.size || !world) && !await compile()) return;
-  action();
+  if (!dirty.size) action();
 }
 
 function onEvent(event) {
@@ -341,7 +412,7 @@ function onEvent(event) {
       world = event;
       worldSteps = 0;
       simulation = 'paused';
-      status('Bereit.');
+      status(dirty.size ? 'Geändert. Start übersetzt das Projekt neu.' : 'Bereit.');
       worldShown(true);
       break;
     case 'worldName': // the scenario called Greenfoot.setWorld()
@@ -408,6 +479,10 @@ $('run').addEventListener('click', () => {
 $('act').addEventListener('click', () => withWorld(() => runtime.act()));
 $('reset').addEventListener('click', () => dirty.size ? compile() : runtime.reset());
 $('compile').addEventListener('click', compile);
+$('zoom').addEventListener('input', () => {
+  $('zoomValue').value = $('zoom').value + ' %';
+  runtime?.setZoom(Number($('zoom').value));
+});
 $('speed').addEventListener('input', event => runtime?.setSpeed(event.target.value));
 $('speed').addEventListener('change', event => {
   if (!project) return;
@@ -523,13 +598,14 @@ function classMenu(c, x, y) {
       disabled: params.some(p => !p.supported),
       action: async () => {
         const args = await askParameters(`new ${c.name}()`, params);
-        if (args) withWorld(() => { selectTab('world'); runtime.startPlacing(c.name, i, args); });
+        if (args) withWorld(() => { sheets.close(); selectTab('world'); runtime.startPlacing(c.name, i, args); });
       },
     })), 'separator');
   } else if (info?.kind === 'world' && info.constructors.some(params => !params.length)) {
     items.push({ label: `new ${c.name}()`, action: () => {
       project.setProperty('world.lastInstantiated', c.name);
       $('worldSelect').value = c.name;
+      sheets.close();
       selectTab('world');
       compile();
     } }, 'separator');
@@ -549,7 +625,7 @@ async function newClass(parent = 'Actor') {
     title: 'Neue Klasse', ok: 'Anlegen',
     fields: [{ name: 'name', label: 'Name' }, { name: 'parent', label: 'Oberklasse', type: 'select', options: parents, value: parent }, { name: 'image', label: 'Bild', type: 'select', options: imageOptions(), value: '' }],
     validate: ({ name }) => !validClassName(name.trim()) ? 'Bitte einen gültigen Java-Namen ohne Leerzeichen eingeben.'
-      : project.files.has(`${name.trim()}.java`) || ['World', 'Actor'].includes(name.trim()) ? 'Diese Klasse gibt es schon.' : '',
+      : [...project.paths, 'Actor.java', 'World.java'].some(p => p.toLowerCase() === name.trim().toLowerCase() + '.java') ? 'Diese Klasse gibt es schon.' : '',
   });
   if (!values) return;
   const name = values.name.trim();
@@ -571,7 +647,7 @@ async function chooseImage(className) {
   let image = values.image;
   if (values.file) {
     image = values.file.name;
-    project.addBytes('images/' + image, new Uint8Array(await values.file.arrayBuffer()));
+    if (!await addProjectFile('images/' + image, values.file)) return;
   }
   project.setProperty(`class.${className}.image`, image || null);
   dirty.add(`${className}.java`);
@@ -587,7 +663,7 @@ async function deleteFile(path) {
   if (path.endsWith('.java')) project.setProperty(`class.${path.slice(0, -5)}.image`, null);
   problems = problems.filter(p => p.file !== path);
   dirty.delete(path);
-  dirty.add('project.greenfoot');
+  if (!isWorksheet(path)) dirty.add('project.greenfoot');
   scheduleSave();
   showProblems();
   render();
@@ -606,13 +682,24 @@ function pickFile(accept, multiple = false) {
   });
 }
 
+async function addProjectFile(path, file) {
+  const target = project;
+  if (target.files.has(path) && !await confirmDialog('Datei ersetzen', `„${path}“ ist bereits vorhanden. Die bisherige Datei wird überschrieben.`, 'Ersetzen')) return false;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (target !== project) return false;
+  target.addBytes(path, bytes);
+  if (!isWorksheet(path)) dirty.add(path);
+  if (selected === path) select(path);
+  scheduleSave();
+  return true;
+}
+
 $('addFile').addEventListener('click', async () => {
   for (const file of await pickFile('image/*,audio/*,.java,.txt,.csv', true)) {
     const folder = isImage(file.name) ? 'images/' : isSound(file.name) ? 'sounds/' : '';
-    project.addBytes(folder + file.name, new Uint8Array(await file.arrayBuffer()));
-    dirty.add(folder + file.name);
+    await addProjectFile(folder + file.name, file);
   }
-  scheduleSave();
+  sheets.refresh();
   render();
 });
 
@@ -620,7 +707,11 @@ $('addFile').addEventListener('click', async () => {
 
 async function openProject(next) {
   if (saveTimer) await save();
+  sheets.close();
   project = next;
+  $('classList').replaceChildren();
+  $('resources').open = false;
+  sheets.refresh('');
   compiled = null;
   world = null;
   worldSteps = 0;
@@ -680,7 +771,8 @@ async function projectDialog(first = false) {
   const box = document.querySelector('dialog:last-of-type');
   const choose = action => async () => {
     box.close();
-    await action();
+    try { await action(); }
+    catch (error) { await dialog({ title: 'Projekt konnte nicht geöffnet werden', text: error.message, cancel: null }); }
   };
   choices.append(
     el('button', { className: 'primary', onclick: choose(async () => { const [file] = await pickFile('.zip,.gfar,application/zip,application/octet-stream'); if (file) await openZip(file); }) }, 'Greenfoot-Projekt öffnen (ZIP oder GFAR)', el('small', {}, 'Die Datei bleibt auf diesem Gerät und wird nicht hochgeladen.')),
@@ -733,7 +825,8 @@ addEventListener('drop', event => {
 
 selectTab('world');
 render();
-const last = localStorage.getItem('greenfoot-web:last');
+let last;
+try { last = localStorage.getItem('greenfoot-web:last'); } catch { /* Browser storage is disabled. */ }
 const reopened = last && await storage.load(last).catch(() => null);
 if (reopened) await openProject(reopened);
 else await projectDialog(true);

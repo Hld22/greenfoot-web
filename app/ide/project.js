@@ -8,6 +8,7 @@ const MAX_FILES = 1500;
 
 const isText = path => /\.(java|greenfoot|txt|md|csv|json|xml|properties|html|css)$/i.test(path);
 const isJunk = path => /(^|\/)(__MACOSX\/|\._|\.DS_Store$|Thumbs\.db$)/i.test(path) || /\.ctxt$/i.test(path);
+export const isWorksheet = path => /[.]pdf$/i.test(path);
 export const isImage = path => /\.(png|jpe?g|gif|bmp)$/i.test(path);
 export const isSound = path => /\.(wav|mp3|ogg|m4a|aac|au|aiff?|mid|midi)$/i.test(path);
 export const baseName = path => path.slice(path.lastIndexOf('/') + 1);
@@ -159,7 +160,7 @@ export class Project {
     const zip = new JSZip();
     const files = new Map();
     for (const [path, file] of this.files) {
-      if (path.startsWith('doc/')) continue;
+      if (path.startsWith('doc/') || isWorksheet(path)) continue;
       const bytes = path.endsWith('.java') ? new TextEncoder().encode(file.text) : fileBytes(file);
       files.set(path, bytes);
       zip.file(path, bytes);

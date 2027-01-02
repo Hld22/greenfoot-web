@@ -142,3 +142,21 @@ test('runs the example, also with on-screen keys on a tablet', async ({ ide }) =
     await ide.page.setViewportSize({ width: 1400, height: 860 });
   }
 });
+
+test('scales the world independently of tempo and still addresses the right cell', async ({ ide }) => {
+  await ide.load({ 'Welt.java': world(WITH_FIGUR), 'Figur.java': figur('') });
+  const original = await ide.canvas.boundingBox();
+  const zoom = ide.page.locator('#zoom');
+  try {
+    await zoom.press('Home');
+    await expect.poll(async () => (await ide.canvas.boundingBox()).width).toBeCloseTo(original.width / 2, 0);
+    await ide.callOn(2, 5, 'Untersuchen');
+    await expect(ide.page.locator('dialog')).toContainText('Figur');
+    await ide.page.click('dialog .primary');
+    await zoom.press('End');
+    await expect.poll(async () => (await ide.canvas.boundingBox()).width).toBeCloseTo(original.width * 1.5, 0);
+    await expect(ide.page.locator('#speed')).toHaveValue('60');
+  } finally {
+    await zoom.evaluate(range => { range.value = '100'; range.dispatchEvent(new Event('input')); });
+  }
+});
