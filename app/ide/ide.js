@@ -2,13 +2,15 @@
 import { $, el, showMenu, dialog, confirmDialog } from './ui.js';
 import { syntaxProblems } from './syntax.js';
 import { tipsFor } from './learning.js';
+import { classTree, describeInheritance } from './class-tree.js';
+import { setupLayout } from './layout.js';
 import { showHistory } from './history.js';
 import { ipadKeys } from './ipad.js';
 import { showQuiz, methodMenu } from './practice.js';
 import { worksheets } from './worksheets.js';
 import { createEditor } from './editor.js';
 import { Project, storage, isImage, isSound, isWorksheet } from './project.js';
-import { classTemplate, explain, insertPrepare, maskJava, validClassName } from './java.js';
+import { classTemplate, describeSource, explain, insertPrepare, maskJava, validClassName } from './java.js';
 
 const EXAMPLES = '../../projects/examples/';
 const frame = $('runtime');
@@ -209,7 +211,11 @@ function checkSoon(path) {
     const found = syntaxProblems(source, tree).map(p => ({ ...p, file: path }));
     const previous = problems.length;
     problems = problems.filter(p => p.file !== path);
-    if (!found.length && previous === problems.length) return;
+    if (!found.length && previous === problems.length) {
+      const row = [...$('classList').querySelectorAll('.item')].find(item => item.dataset.path === path);
+      if (row && row.dataset.parent !== (describeSource(source)?.parent || '')) renderClasses();
+      return;
+    }
     problems.push(...found);
     showProblems();
     renderClasses();
@@ -346,9 +352,15 @@ $('complete').onclick = () => editor.complete();
 $('fileTitle').onclick = () => methodMenu(editor, project.text(selected));
 $('quiz').onclick = () => showQuiz(editor, project.text(selected));
 
+const layout = setupLayout(editor, () => {
+  sheets.close();
+  selectTab('editor');
+  if (isRunning()) runtime.pause();
+});
 const sheets = worksheets({
   getProject: () => project, pickFile, add: addProjectFile, remove: deleteFile,
   onOpen() {
+    layout.exitFocus();
     if (isRunning()) runtime.pause();
     selectTab('editor');
   },
@@ -381,6 +393,7 @@ function select(path) {
   }
   learningControls();
   for (const item of document.querySelectorAll('.item[data-path]')) item.classList.toggle('active', item.dataset.path === path);
+  describeInheritance();
 }
 
 function deselect() {
@@ -411,49 +424,21 @@ function showPreview(path, bytes) {
 }
 
 function renderClasses() {
-  const list = $('classList');
-  if (!project) {
-    list.replaceChildren();
-    return;
-  }
-  const classes = project.classes;
-  const known = new Set(classes.map(c => c.name));
   const broken = new Set(problems.filter(p => p.severity === 'error').map(p => p.file));
-  const shown = new Set();
-  const groups = [];
-  let rows;
-  function group(label) {
-    const old = [...list.children].find(entry => entry.dataset.group === label);
-    rows = el('details', { open: old?.open ?? true, dataset: { group: label } }, el('summary', {}, label));
-    groups.push(rows);
-  }
-  const add = (parent, depth) => {
-    for (const c of classes.filter(c => c.parent === parent && !shown.has(c.name))) {
-      shown.add(c.name);
-      const image = project.imageOf(c.name);
-      rows.append(el('div', { className: `item${c.path === selected ? ' active' : ''}${broken.has(c.path) ? ' broken' : ''}${dirty.has(c.path) ? ' dirty' : ''}`, dataset: { path: c.path }, style: `padding-left:${depth * 14}px`, oncontextmenu: event => { event.preventDefault(); classMenu(c, event.clientX, event.clientY); } },
-        el('button', { className: 'name', onclick: () => { select(c.path); selectTab('editor'); } }, image ? el('img', { src: urlOf(image), alt: '' }) : null, el('span', {}, c.name)),
-        el('button', { className: 'more', title: `Aktionen für ${c.name}`, 'aria-label': `Aktionen für ${c.name}`, onclick: event => {
-          const box = event.currentTarget.getBoundingClientRect();
-          classMenu(c, box.left, box.bottom);
-        } }, '⋯')));
-      add(c.name, depth + 1);
-    }
-  };
-  for (const base of ['World', 'Actor']) {
-    group(base);
-    add(base, 1);
-  }
-  const others = classes.filter(c => !shown.has(c.name) && !known.has(c.parent));
-  if (shown.size < classes.length) {
-    group('Andere Klassen');
-    for (const parent of new Set(others.map(c => c.parent))) add(parent, 1);
-    // Cycles are compilation errors, but their sources must still be editable.
-    for (const c of classes) if (!shown.has(c.name)) add(c.parent, 1);
-  }
-  const top = list.scrollTop;
-  list.replaceChildren(...groups);
-  list.scrollTop = top;
+  classTree(project?.classes || [], (c, byName) => {
+    const image = project.imageOf(c.name, byName);
+    return el('div', {
+      className: `item${c.path === selected ? ' active' : ''}${broken.has(c.path) ? ' broken' : ''}${dirty.has(c.path) ? ' dirty' : ''}`,
+      dataset: { path: c.path },
+      oncontextmenu: event => { event.preventDefault(); classMenu(c, event.clientX, event.clientY); },
+    },
+    el('button', { className: 'name', onclick: () => { select(c.path); selectTab('editor'); } },
+      image ? el('img', { src: urlOf(image), alt: '' }) : null, el('span', {}, c.name)),
+    el('button', { className: 'more', title: `Aktionen für ${c.name}`, 'aria-label': `Aktionen für ${c.name}`, onclick: event => {
+      const box = event.currentTarget.getBoundingClientRect();
+      classMenu(c, box.left, box.bottom);
+    } }, '⋯'));
+  });
 }
 
 function renderFiles() {
@@ -889,6 +874,7 @@ $('addFile').addEventListener('click', async () => {
 async function openProject(next) {
   if (!await canSwitch()) return;
   failed = false;
+  layout.exitFocus();
   sheets.close();
   for (const path of checks.keys()) cancelCheck(path);
   project = next;

@@ -174,3 +174,20 @@ test('automatic checkpoints only capture sources that javac accepted', async ({ 
   await expect(ide.status).toHaveText('Bereit.');
   await expect(page.locator('.cm-content')).toContainText('move(1);');
 });
+
+test('resizing the stage preserves simulation state, hit testing and the zoom setting', async ({ ide }) => {
+  await ide.load({ 'Welt.java': world(WITH_FIGUR), 'Figur.java': figur('') });
+  const canvas = ide.canvas;
+  const before = (await canvas.boundingBox()).width;
+  const divider = ide.page.locator('#stageDivider');
+  try {
+    await divider.press('Home');
+    await expect.poll(async () => (await canvas.boundingBox()).width).toBeGreaterThan(before + 60);
+    await ide.callOn(2, 5, 'Untersuchen');
+    await expect(ide.page.locator('dialog')).toContainText('Figur');
+    await ide.page.click('dialog .primary');
+    await divider.press('End');
+    await expect.poll(async () => (await canvas.boundingBox()).width).toBeLessThan(before - 60);
+    await expect(ide.page.locator('#zoom')).toHaveValue('100');
+  } finally { await divider.press('Enter'); }
+});

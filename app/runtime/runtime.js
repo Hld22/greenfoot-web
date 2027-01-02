@@ -17,7 +17,7 @@ let placing = null;          // { className, constructor, args } while an object
 let zoom = 1;
 const stage = $('stage');
 function fitWorld() {
-  const fit = Math.min(1, (stage.offsetWidth - 16) / canvas.width, (stage.offsetHeight - 16) / canvas.height);
+  const fit = Math.min((stage.offsetWidth - 16) / canvas.width, (stage.offsetHeight - 16) / canvas.height);
   if (fit > 0) canvas.style.width = (canvas.width * fit * zoom) + 'px';
 }
 new ResizeObserver(fitWorld).observe(stage);

@@ -75,6 +75,9 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
   const theme = new Compartment();
   const writable = new Compartment();
   const shading = new Compartment();
+  const wrapping = new Compartment();
+  let wrap = false;
+  const lines = () => wrap ? EditorView.lineWrapping : [];
   const states = new Map();
   let current = null;
 
@@ -108,7 +111,7 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
     autocompletion({ override: [complete], activateOnTypingDelay: 140 }),
     keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (onSave(), true) }, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, ...foldKeymap, indentWithTab]),
     theme.of(look()),
-    writable.of([]), shading.of([]),
+    writable.of([]), shading.of([]), wrapping.of(lines()),
     EditorView.contentAttributes.of({ 'aria-label': 'Quelltext', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),
     EditorView.updateListener.of(update => { if (update.docChanged && current) onChange(current, update.state.doc.toString()); }),
   ];
@@ -117,6 +120,10 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
 
   return {
     get path() { return current; },
+    wrapLines(enabled) {
+      wrap = enabled;
+      view.dispatch({ effects: wrapping.reconfigure(lines()) });
+    },
     applyTheme() { view.dispatch({ effects: theme.reconfigure(look()) }); },
     insertKey(key) {
       if (view.state.readOnly) return;
@@ -132,7 +139,7 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
       current = null; // replacing the state is not an edit
       const saved = states.get(path);
       view.setState(saved && saved.doc.toString() === text ? saved : fresh(text));
-      view.dispatch({ effects: [theme.reconfigure(look()), shading.reconfigure(path.endsWith('.java') ? blocks : []), writable.reconfigure(EditorState.readOnly.of(readOnly))] });
+      view.dispatch({ effects: [theme.reconfigure(look()), wrapping.reconfigure(lines()), shading.reconfigure(path.endsWith('.java') ? blocks : []), writable.reconfigure(EditorState.readOnly.of(readOnly))] });
       current = path;
     },
     /** Replaces the text as an undoable edit. */

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Hauke Held">
   <title>Greenfoot Web</title>
   <meta name="description" content="Java mit Greenfoot lernen. Projekte direkt im Browser öffnen, bearbeiten und ausprobieren.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -24,6 +25,11 @@
       <span class="track" aria-hidden="true"></span><span id="themeLabel">Hell</span>
     </button>
     <nav aria-label="Projekt">
+      <button id="viewOptions" aria-label="Ansicht" title="Ansicht und Aufteilung" aria-haspopup="menu">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="1.5" y="3" width="17" height="14" rx="2"/><path d="M6 3v14m7-14v14"/>
+        </svg><span>Ansicht</span>
+      </button>
       <button id="worksheets" aria-pressed="false" aria-controls="sheetPanel" disabled>Arbeitsblätter</button>
       <button id="open">Projekte …</button>
       <button id="export" disabled>Als ZIP speichern</button>
@@ -38,6 +44,7 @@
     <section id="classes" aria-label="Klassen und Dateien">
       <h2>Klassen <button id="newClass" class="small" disabled>Neu …</button></h2>
       <div id="classList"></div>
+      <p id="relation" aria-live="polite" hidden></p>
       <details id="resources">
         <summary>Dateien <span id="fileCount"></span></summary>
         <div id="fileList"></div>
@@ -50,8 +57,10 @@
         <small>Die Farbe erscheint, sobald beide geschweiften Klammern da sind. Der Pfeil am Zeilenrand klappt den Block ein.</small>
       </details>
     </section>
+    <div id="classDivider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite der Klassenliste" aria-controls="classes" tabindex="0"></div>
     <section id="editor" aria-label="Quelltext">
-      <h2><button id="fileTitle" class="quiet" aria-haspopup="menu" title="Zu einer Methode springen" disabled>Quelltext</button> <button id="complete" class="small" title="Vorschläge anzeigen (Strg + Leertaste)" disabled>Vorschläge</button>
+      <h2><button id="fileTitle" class="quiet" aria-haspopup="menu" title="Zu einer Methode springen" disabled>Quelltext</button> <button id="endFocus" class="small" title="Fokus beenden (Esc)">Fokus beenden</button>
+        <button id="complete" class="small" title="Vorschläge anzeigen (Strg + Leertaste)" disabled>Vorschläge</button>
         <button id="compile" class="small" disabled title="Strg+S">Übersetzen</button></h2>
       <div id="code"></div>
       <div id="preview" hidden></div>
@@ -78,6 +87,7 @@
         <div id="output" role="log" tabindex="0"></div>
       </div>
     </section>
+    <div id="stageDivider" class="divider" role="separator" aria-orientation="vertical" aria-label="Breite des Editors" aria-controls="editor" tabindex="0"></div>
     <section id="worldPanel" aria-label="Welt">
       <h2><span id="worldTitle">Welt</span>
         <select id="worldSelect" aria-label="Welt auswählen" hidden></select>

@@ -45,7 +45,7 @@ header nav { display: flex; gap: 8px; }
 #themeSwitch[aria-checked=true] .track { background: var(--accent); justify-content: flex-end; }
 #tabs { display: none; }
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px minmax(320px, 1fr) minmax(360px, 1.15fr); gap: 1px; background: var(--line); }
+main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--classes, 230px) auto var(--editor, 37vw) auto minmax(0, 1fr); background: var(--line); }
 section { background: var(--panel); min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 12px; min-height: 43px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--line); }
 h2 .small, h2 select { margin-left: auto; }
@@ -132,13 +132,13 @@ dialog td { padding: 5px 6px; border-bottom: 1px solid var(--line); overflow-wra
 @media (max-width: 1000px) {
   main { display: block; }
   section { height: 100%; }
-  #tabs { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
+  body:not(.columns):not(.code-focus) #tabs { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
   #tabs button { flex: 1; border: 0; border-radius: 0; background: none; min-height: 42px; border-bottom: 3px solid transparent; }
   #tabs button[aria-selected=true] { border-color: var(--accent); font-weight: 600; }
-  body[data-tab=classes] section:not(#classes), body[data-tab=editor] section:not(#editor) { display: none; }
+  body:not(.columns)[data-tab=classes] section:not(#classes), body:not(.columns)[data-tab=editor] section:not(#editor) { display: none; }
   /* The world stays rendered off screen: a hidden iframe would lose its layout. */
-  body[data-tab=world] section:not(#worldPanel) { display: none; }
-  body:not([data-tab=world]) #worldPanel { display: flex; position: fixed; left: -200vw; width: 100vw; height: 70vh; }
+  body:not(.columns)[data-tab=world] section:not(#worldPanel) { display: none; }
+  body:not(.columns):not([data-tab=world]) #worldPanel { display: flex; position: fixed; left: -200vw; width: 100vw; height: 70vh; }
 }
 @media (max-width: 640px) {
   header strong, footer span { display: none; }
@@ -203,7 +203,7 @@ body.reading #worldPanel { display: flex; position: fixed; left: -200vw; width: 
   header strong { font-size: 14px; }
 }
 @media (max-width: 1000px) {
-  body.reading main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.reading:not(.columns) main { display: grid; gap: 1px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   body.reading #editor { display: flex; }
   body.reading #worldPanel { width: 100vw; }
   header strong { font-size: 14px; }
@@ -218,7 +218,7 @@ body.reading #worldPanel { display: flex; position: fixed; left: -200vw; width: 
   footer { padding-inline: 6px; gap: 6px; font-size: 10px; }
   footer button { font-size: 10px; padding-inline: 0; }
   #tabs button { min-height: 34px; padding: 3px; }
-  body.reading main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
+  body.reading:not(.columns) main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
   body.reading #messages { height: 30%; min-height: 70px; }
   #sheetLinks { gap: 4px 10px; font-size: 12px; padding: 2px 6px; }
   h2 { padding: 4px 6px; gap: 4px; min-height: 37px; }
@@ -288,3 +288,91 @@ body.reading #worldPanel { display: flex; position: fixed; left: -200vw; width: 
 #quizDialog .answers button { min-height: 40px; text-align: left; }
 #quizDialog .correct { background: var(--selected); opacity: 1; border-color: var(--accent); }
 #quizDialog .correct::before { content: '✓ '; }
+
+
+/* Resizable panels. Keep the simulation mounted while the editor is in focus. */
+#viewOptions { display: inline-flex; gap: 6px; justify-content: center; align-items: center; }
+#endFocus, .divider { display: none; }
+body.columns main { display: grid; }
+@media (min-width: 721px) {
+  body.reading.paired main { gap: 0; grid-template-columns: var(--editor, 46vw) auto minmax(0, 1fr); }
+}
+body.columns .divider, body.paired #stageDivider {
+  display: grid; place-items: center; width: 12px; cursor: col-resize; touch-action: none; user-select: none;
+  background: var(--bg); border-inline: 1px solid var(--line); position: relative; z-index: 1;
+}
+.divider::before { content: ''; width: 4px; height: 52px; border-radius: 4px; background: var(--muted); opacity: .6; }
+.divider:is(:hover, :focus-visible, :active)::before { opacity: 1; background: var(--accent); }
+.divider:is(:hover, :focus-visible, :active) { background: var(--selected); }
+.resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
+.resizing main > :not(.divider) { pointer-events: none; }
+body.code-focus main { display: flex; }
+body.code-focus #editor { flex: 1; }
+body.code-focus #classes, body.code-focus main .divider { display: none; }
+body.code-focus #worldPanel { visibility: hidden; position: fixed; left: -200vw; width: 48vw; height: 75vh; }
+body.code-focus #endFocus { display: block; }
+#endFocus + #complete { margin-left: auto; }
+body.code-focus #endFocus + #complete { margin-left: 0; }
+#editor, #worldPanel { container-type: inline-size; }
+@container (max-width: 395px) {
+  #editor > h2, #worldPanel > h2, #messages h2 { gap: 4px; padding-inline: 6px; }
+  #worldPanel > h2 { flex-wrap: wrap; }
+  #editor button.small, #worldPanel button.small { padding-inline: 6px; font-size: 12px; }
+  #controls { padding-inline: 4px; gap: 5px; }
+  #controls button { min-width: 60px; }
+  #worldSelect { max-width: 48%; }
+  #endFocus { flex-shrink: 0; }
+  body.code-focus #editor > h2 { flex-wrap: wrap; }
+}
+@media (pointer: coarse) {
+  body.columns .divider, body.paired #stageDivider { width: 20px; }
+  .divider::before { height: 64px; }
+}
+@media (max-width: 1190px) {
+  #viewOptions span { display: none; }
+  #viewOptions { padding-inline: 7px; }
+}
+@media (max-width: 840px) {
+  header nav button { font-size: 12px; padding-inline: 5px; }
+  header #themeSwitch { min-width: 74px; gap: 4px; padding-inline: 4px; }
+}
+@media (max-width: 720px) {
+  body.paired #stageDivider { display: none; }
+  #viewOptions { flex: 0 0 32px; padding-inline: 4px; }
+}
+
+/* Each nested branch connects to the bottom edge of its own superclass. */
+#classList { --arrow: #536e67; padding: 10px; overflow-x: auto; flex: none; }
+[data-theme=dark] #classList { --arrow: #9abbb1; }
+#classes #classList details { min-width: 100%; }
+#classes #classList details + details { margin-top: 16px; }
+#classes #classList summary {
+  background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 7px 10px;
+}
+#classes #classList summary:hover { background: var(--hover); }
+#classList .item { border: 1px solid var(--line); background: var(--panel); min-height: 36px; min-width: 96px; container-type: inline-size; }
+#classList .item:hover { background: var(--hover); }
+#classList .active { background: var(--selected); border-color: var(--accent); }
+#classList .item .name { padding: 4px 7px; }
+#classList .item .name span { white-space: normal; overflow-wrap: anywhere; }
+@container (max-width: 145px) {
+  #classList .item .name { padding-inline: 5px; gap: 4px; font-size: 13px; }
+  #classList .item .more { min-width: 28px; padding-inline: 4px; }
+  #classList .item img { width: 18px; height: 18px; }
+}
+@container (max-width: 120px) {
+  #classList .item img { display: none; }
+}
+#classList .item.broken { border-color: var(--error); }
+#classList .class-node { position: relative; padding-top: 8px; }
+#classList .children { position: relative; padding-left: 26px; }
+#classList .children > svg { position: absolute; z-index: 1; left: 5px; top: 0; width: 16px; height: 14px; fill: var(--panel); stroke: var(--arrow); stroke-width: 1.6; stroke-linejoin: round; }
+#classList .children > .class-node:first-of-type { padding-top: 12px; }
+#classList .children > .class-node::before, #classList .children > .class-node:not(:last-child)::after {
+  content: ''; position: absolute; top: 0; left: -14px; width: 14px; height: 26px;
+  border-left: 2px solid var(--arrow); pointer-events: none;
+}
+#classList .children > .class-node::before { border-bottom: 2px solid var(--arrow); border-bottom-left-radius: 5px; }
+#classList .children > .class-node:first-of-type::before { height: 30px; }
+#classList .children > .class-node:not(:last-child)::after { height: 100%; }
+#relation { font-size: 13px; line-height: 1.45; color: var(--muted); padding: 0 12px 12px; margin: 0; overflow-wrap: anywhere; }

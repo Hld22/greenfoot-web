@@ -334,3 +334,123 @@ test('existing projects from the first database version keep their files and las
     await expect(page.locator('.checkpoint')).toHaveCount(1);
   } finally { await page.close(); }
 });
+
+async function viewOption(page, label) {
+  await page.getByRole('button', { name: 'Ansicht', exact: true }).click();
+  await page.getByRole('menuitem', { name: label, exact: true }).click();
+}
+
+const widths = page => page.evaluate(() => ['classes', 'editor', 'worldPanel'].map(id => document.getElementById(id).offsetWidth));
+
+test('dragging a separator changes only its neighbours, remembers widths and resets', async ({ page }) => {
+  const initial = await widths(page);
+  const left = page.locator('#classDivider');
+  const right = page.locator('#stageDivider');
+  async function drag(divider, dx) {
+    const box = await divider.boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y, { steps: 4 });
+    await page.mouse.up();
+  }
+  await drag(left, -50);
+  expect(await widths(page)).toEqual([initial[0] - 50, initial[1] + 50, initial[2]]);
+  await drag(right, 80);
+  const moved = [initial[0] - 50, initial[1] + 130, initial[2] - 80];
+  expect(await widths(page)).toEqual(moved);
+  await page.reload();
+  await expect(page.locator('#fileTitle')).toHaveText('Kaefer.java');
+  expect(await widths(page)).toEqual(moved);
+  await right.press('ArrowLeft');
+  expect(await widths(page)).toEqual([moved[0], moved[1] - 10, moved[2] + 10]);
+  await right.press('End');
+  expect((await widths(page))[2]).toBe(250);
+  await left.press('End');
+  expect((await widths(page))[1]).toBe(300);
+  await left.dblclick();
+  expect(await widths(page)).toEqual(initial);
+  await page.click('#worksheets');
+  const sheet = page.locator('#sheetPanel');
+  const before = (await sheet.boundingBox()).width;
+  await drag(right, -60);
+  expect((await sheet.boundingBox()).width).toBe(before + 60);
+  await viewOption(page, 'Breiten zurücksetzen');
+  expect((await sheet.boundingBox()).width).toBe(before);
+});
+
+test('tablet users can choose columns or tabs, and resize the worksheet separately', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await expect(page.getByRole('separator')).toHaveCount(0);
+  await viewOption(page, 'Drei Bereiche nebeneinander');
+  await expect(page.getByRole('separator')).toHaveCount(2);
+  for (const id of ['#classes', '#editor', '#worldPanel']) await expect(page.locator(id)).toBeInViewport();
+  await page.locator('#classDivider').press('Home');
+  await page.locator('#stageDivider').press('End');
+  expect((await widths(page))[0]).toBe(150);
+  await page.click('#worksheets');
+  await expect(page.locator('#sheetPanel')).toBeInViewport();
+  await viewOption(page, 'Zurück zu den Tabs');
+  await expect(page.getByRole('separator')).toHaveCount(1);
+  const sheet = page.locator('#sheetPanel');
+  const before = (await sheet.boundingBox()).width;
+  await page.locator('#stageDivider').press('Shift+ArrowLeft');
+  expect((await sheet.boundingBox()).width).toBe(before + 40);
+  await page.setViewportSize({ width: 375, height: 750 });
+  await expect(page.getByRole('separator')).toHaveCount(0);
+  await expect(page.locator('#code')).toBeInViewport();
+  await expect(sheet).toBeInViewport();
+  await page.getByRole('tab', { name: 'Welt' }).click();
+  await expect(page.locator('#runtime')).toBeInViewport();
+});
+
+test('focus and soft wrapping preserve the source, layout and line numbers across files', async ({ page }) => {
+  const initial = await widths(page);
+  const line = '// ' + 'eine lange Zeile '.repeat(19) + 'Ende';
+  await replace(page, 'class Kaefer extends Actor {\n' + line + '\n}');
+  const content = page.locator('.cm-content');
+  const second = page.locator('.cm-line').nth(1);
+  const height = (await second.boundingBox()).height;
+  await viewOption(page, 'Zeilenumbruch einschalten');
+  await expect.poll(async () => (await second.boundingBox()).height).toBeGreaterThan(height * 2);
+  await expect(page.locator('.cm-line')).toHaveCount(3);
+  await expect(second).toHaveText(line);
+  await viewOption(page, 'Quelltext im Fokus');
+  await expect(page.locator('#classes')).toBeHidden();
+  await expect(page.locator('#runtime')).not.toBeInViewport();
+  expect((await widths(page))[1]).toBe(page.viewportSize().width);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#classes')).toBeVisible();
+  expect(await widths(page)).toEqual(initial);
+  await page.locator('#classList').getByText('Garten', { exact: true }).click();
+  await page.locator('#classList').getByText('Kaefer', { exact: true }).click();
+  await expect(content).toHaveClass(/cm-lineWrapping/);
+  await expect(page.locator('.cm-line')).toHaveCount(3);
+  await viewOption(page, 'Zeilenumbruch ausschalten');
+  await expect(content).not.toHaveClass(/cm-lineWrapping/);
+  await expect(second).toHaveText(line);
+});
+
+test('inheritance arrows point to immediate parents and update even before compilation', async ({ page }) => {
+  const tree = page.locator('#classList');
+  await expect(page.locator('#relation')).toHaveText('Kaefer erbt von Actor.');
+  await expect(tree.locator('[data-group="Actor"] > .children > svg path')).toHaveAttribute('d', /^M8 1/);
+  await page.click('#newClass');
+  await page.fill('dialog input[name=name]', 'Marienkaefer');
+  await page.selectOption('dialog select[name=parent]', 'Kaefer');
+  await page.click('dialog .primary');
+  await expect(page.locator('#relation')).toHaveText('Marienkaefer erbt von Kaefer.');
+  const children = tree.locator('[data-path="Kaefer.java"] + .children');
+  await expect(children.locator('svg')).toBeVisible();
+  await expect(children.locator('[data-path="Marienkaefer.java"]')).toBeVisible();
+  await replace(page, 'class Marienkaefer extends Blatt {}');
+  await expect(page.locator('#relation')).toHaveText('Marienkaefer erbt von Blatt.');
+  await expect(children).toHaveCount(0);
+  await expect(tree.locator('[data-path="Blatt.java"] + .children')).toContainText('Marienkaefer');
+  await page.locator('#classList').getByText('Blatt', { exact: true }).click();
+  await replace(page, 'class Blatt extends Marienkaefer {}');
+  await expect(page.locator('#relation')).toContainText('Kreis');
+  await expect(tree.locator('.item')).toHaveCount(5);
+  await page.locator('#classList').getByText('Marienkaefer', { exact: true }).click();
+  await expect(page.locator('#fileTitle')).toHaveText('Marienkaefer.java');
+});
