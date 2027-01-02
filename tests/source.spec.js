@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { describeSource, explain, insertPrepare, validClassName } from '../app/ide/java.js';
 import { Project } from '../app/ide/project.js';
 import { tipsFor } from '../app/ide/learning.js';
+import { syntaxProblems } from '../app/ide/syntax.js';
 
 test('reads class name and parent, ignoring comments and strings', () => {
   expect(describeSource('// class Falsch extends World\n/* class X */ public abstract class Käfer extends Actor {')).toEqual({ abstract: true, kind: 'class', name: 'Käfer', parent: 'Actor' });
@@ -100,4 +101,18 @@ test('worksheets survive ZIP export, but are never sent to Java', async () => {
 test('clip distinguishes an empty body from a valid nested call and do-while', () => {
   const hints = tipsFor('class A {\n void act() {\n  if (Greenfoot.isKeyDown("right")) laufe(0);\n  do { move(1); } while (x);\n  if (ok());\n }\n}');
   expect(hints.filter(t => t.title === 'Leere Anweisung').map(t => t.line)).toEqual([5]);
+});
+
+test('syntax handles escapes, brackets, comments, incomplete expressions and tabs', () => {
+  const check = body => syntaxProblems('class A {\n void act(){\n' + body + '\n }\n}');
+  expect(check('\tmove(1) // test')[0]).toMatchObject({ line: 3, column: 16 });
+  expect(check('foo(1) /* comment */\nturn(90)')).toHaveLength(2);
+  expect(check('if (x > ) { move(1); }')[0].text).toContain('Operator');
+  expect(check('if () {}')[0].text).toContain('Bedingung');
+  expect(check('int x = ;')[0].text).toContain('Wert');
+  expect(check('String s = "foo;')[0].text).toContain('Anführungszeichen');
+  expect(check('/* unclosed')[0].text).toContain('Kommentar');
+  expect(check('move(1];')[0].text).toContain('„)“');
+  expect(check('String message = "\\"}"; /* ( */\nchar c = \'[\'; // )\nfoo()\n.bar();')).toEqual([]);
+  expect(check('for (int i=0; i<10; i++) { if (i==1) continue; move(i); }')).toEqual([]);
 });

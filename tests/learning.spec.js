@@ -113,3 +113,87 @@ test('worksheet and code stay reachable together at tablet and phone sizes', asy
   await page.getByRole('tab', { name: 'Welt' }).click();
   await expect(page.locator('#sheetPanel')).toBeHidden();
 });
+
+test('starts light on dark devices and remembers the switch including editor and world', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await expect(page.locator('#saved')).toHaveText('Im Browser gespeichert');
+  const toggle = page.getByRole('switch', { name: 'Dunkelmodus' });
+  const world = page.frameLocator('#runtime').locator('html');
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+  await expect(page.locator('.cm-editor')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(world).toHaveCSS('color-scheme', 'light');
+  await toggle.click();
+  await expect(page.locator('.cm-editor')).toHaveCSS('background-color', 'rgb(40, 44, 52)');
+  await expect(world).toHaveCSS('color-scheme', 'dark');
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await page.locator('[data-path="Garten.java"] .name').click();
+  await expect(page.locator('.cm-editor')).toHaveCSS('background-color', 'rgb(40, 44, 52)');
+  await toggle.click();
+  await expect(page.locator('.cm-editor')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('flags errors while typing without Java, fixes only on request, and supports undo', async ({ page }) => {
+  await replace(page, figur('move(1) // Kommentar'));
+  await expect(page.locator('.problem-entry')).toContainText('Syntax · Kaefer.java, Zeile 6: Hier fehlt ein Semikolon.');
+  await expect(page.locator('.cm-lintRange-error')).toHaveCount(1);
+  await page.click('#issueCount');
+  await expect(page.locator('.cm-activeLine')).toContainText('move(1) // Kommentar');
+  await page.click('button.fix');
+  await expect(page.locator('.cm-content')).toContainText('move(1); // Kommentar');
+  await expect(page.locator('#issueCount')).toBeHidden();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.problem-entry')).toContainText('Semikolon');
+  await replace(page, figur('if (x > ) { move(2); }'));
+  await expect(page.locator('.problem-entry')).toContainText('Operator');
+  await expect(page.locator('button.fix')).toHaveCount(0);
+  await replace(page, figur('move(2);'));
+  await expect(page.locator('.problem-entry')).toHaveCount(0);
+  await expect(page.locator('.cm-lintRange-error')).toHaveCount(0);
+});
+
+test('tablet autosave stays on device, has an explicit backup and keeps the last edit on reload', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1100 });
+  const requests = [];
+  page.on('request', request => {
+    if (request.method() !== 'GET' || request.url().includes('SchuelerNotiz')) requests.push(request.url());
+  });
+  await page.getByRole('tab', { name: 'Quelltext' }).click();
+  await replace(page, 'class SchuelerNotiz {}');
+  await expect(page.locator('#saved')).toBeVisible();
+  await expect(page.locator('#saved')).toHaveText('Im Browser gespeichert');
+  await page.click('#storageInfo');
+  await expect(page.locator('#storageDialog')).toContainText('Auf meinem iPad');
+  const download = page.waitForEvent('download');
+  await page.click('#backup');
+  expect((await download).suggestedFilename()).toBe('Käfergarten.zip');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Klassen' }).click();
+  await page.locator('[data-path="Kaefer.java"] .name').click();
+  await expect(page.locator('.cm-content')).toContainText('SchuelerNotiz');
+  expect(requests).toEqual([]);
+});
+
+test('a failed local save stays visible, protects changes and supports retry', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await page.getByRole('tab', { name: 'Quelltext' }).click();
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    window.enableSaving = () => { IDBObjectStore.prototype.put = original; };
+    IDBObjectStore.prototype.put = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+  });
+  await replace(page, 'class WichtigeArbeit {}');
+  await expect(page.locator('#saved')).toHaveText('Nicht gespeichert!');
+  await page.click('#open');
+  await page.getByText('Beispiel: Käfergarten').click();
+  await expect(page.locator('dialog')).toContainText('Ungespeicherte Änderungen');
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(page.locator('.cm-content')).toContainText('WichtigeArbeit');
+  await page.click('#storageInfo');
+  await expect(page.locator('#storageState')).toContainText('voll');
+  await page.evaluate(() => window.enableSaving());
+  await page.click('#retrySave');
+  await expect(page.locator('#storageState')).toContainText('Im Browser gespeichert');
+});
