@@ -154,6 +154,7 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
     },
     focus() { view.focus(); },
     complete() { view.focus(); startCompletion(view); },
+    get tree() { return syntaxTree(view.state); },
     get line() { return view.state.doc.lineAt(view.state.selection.main.head).number; },
   };
 }

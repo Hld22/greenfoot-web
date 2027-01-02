@@ -23,7 +23,7 @@ export function worksheets({ getProject, pickFile, add, remove, onOpen }) {
     $('sheetView').hidden = !path;
     select.hidden = !path;
     if (!path) return;
-    const bytes = getProject().files.get(path)?.bytes;
+    const { bytes, preview } = getProject().files.get(path);
     const valid = isPdf(bytes);
     $('sheetOpen').hidden = $('sheetDownload').hidden = !valid;
     if (!valid) {
@@ -33,9 +33,11 @@ export function worksheets({ getProject, pickFile, add, remove, onOpen }) {
     url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     $('sheetOpen').href = $('sheetDownload').href = url;
     $('sheetDownload').download = baseName(path);
+    const fallback = el('p', {}, 'Dieser Browser hat keine eingebettete PDF-Ansicht. Öffne das Blatt in einem neuen Tab oder speichere es als PDF.');
+    const alternative = preview ? el('img', { src: preview, alt: 'Vorschau von ' + baseName(path), onerror: e => e.target.replaceWith(fallback) }) : fallback;
     $('sheetDocument').append(el('object', {
       data: url + '#view=FitH&navpanes=0', type: 'application/pdf', 'aria-label': baseName(path),
-    }, el('p', {}, 'Dieser Browser hat keine eingebettete PDF-Ansicht. Öffne das Blatt in einem neuen Tab oder speichere es als PDF.')));
+    }, alternative));
   }
 
   function refresh(preferred = select.value) {

@@ -96,3 +96,8 @@ test('worksheets survive ZIP export, but are never sent to Java', async () => {
   const reopened = await Project.fromZip(await project.toZip());
   expect(Buffer.from(reopened.files.get('Arbeitsblätter/Ä.PDF').bytes)).toEqual(pdf);
 });
+
+test('clip distinguishes an empty body from a valid nested call and do-while', () => {
+  const hints = tipsFor('class A {\n void act() {\n  if (Greenfoot.isKeyDown("right")) laufe(0);\n  do { move(1); } while (x);\n  if (ok());\n }\n}');
+  expect(hints.filter(t => t.title === 'Leere Anweisung').map(t => t.line)).toEqual([5]);
+});

@@ -169,7 +169,7 @@ function showTips(visible) {
   $('output').hidden = $('clearOutput').hidden = active;
   if (!active) return;
   const path = selected;
-  const tips = tipsFor(project.text(path), dirty.has(path) ? [] : problems.filter(d => d.file === path), editor.line);
+  const tips = tipsFor(project.text(path), dirty.has(path) ? [] : problems.filter(d => d.file === path), editor.line, editor.tree);
   function display(index) {
     const tip = tips[index];
     $('tipText').replaceChildren(el('strong', {}, tip.title), el('p', {}, tip.text));
@@ -750,6 +750,8 @@ async function openExample(example) {
     const response = await fetch(`${EXAMPLES}${example.id}/${path}`);
     if (!response.ok) throw new Error(`Beispiel unvollständig: ${path}`);
     loaded.addBytes(path, new Uint8Array(await response.arrayBuffer()));
+    const preview = example.previews?.[path];
+    if (isWorksheet(path) && preview) loaded.files.get(path).preview = `${EXAMPLES}${example.id}/${preview}`;
   }));
   await openProject(loaded);
 }

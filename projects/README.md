@@ -10,3 +10,5 @@ Für eine Unterrichtsgruppe kannst du das Projekt in der IDE öffnen, über „A
 Für ein frei zugängliches Beispiel gehören die PDFs in den Beispielordner. Trage ihre relativen Pfade in `files` im [Katalog](examples/index.json) ein. Neue Dateien erscheinen beim erneuten Öffnen des Beispiels. Bereits gespeicherte Projekte bleiben unverändert. Veröffentliche nur Material, für das du die Freigabe zur Weitergabe hast.
 
 Die Vorschau nutzt den PDF-Viewer des Browsers. „Im neuen Tab öffnen“ und „PDF speichern“ stehen auch bei fehlender eingebetteter Ansicht zur Verfügung.
+
+Für einseitige Aufgaben kannst du im Katalog zusätzlich ein Vorschaubild für Browser ohne PDF-Betrachter angeben. Der optionale Eintrag `"previews": { "Kaeferspur.pdf": "Kaeferspur.png" }` verbindet das Original mit der Vorschau. Die PNG-Vorschau wird nur auf der Website gebraucht und gehört nicht in `files`.

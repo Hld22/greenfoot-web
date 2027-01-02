@@ -218,3 +218,6 @@ body.reading #worldPanel { display: flex; position: fixed; left: -200vw; width: 
   #controls { gap: 4px; padding: 5px; }
   #controls button { min-width: 50px; }
 }
+#sheetDocument { overflow: auto; }
+#sheetDocument object:has(img) { overflow: auto; }
+#sheetDocument img { display: block; width: 100%; height: auto; }
