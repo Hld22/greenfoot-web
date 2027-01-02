@@ -143,7 +143,9 @@ export function setupLayout(editor, prepareFocus) {
     }
     showMenu(box.left, box.bottom + 5, items);
   };
-  new ResizeObserver(layout).observe(main);
+  // Only the viewport determines the available width. Observing main itself
+  // would also react to the height change when tabs are shown or hidden.
+  window.addEventListener('resize', layout);
   new MutationObserver(layout).observe($('sheetPanel'), { attributes: true, attributeFilter: ['hidden'] });
   layout();
   return { exitFocus };
