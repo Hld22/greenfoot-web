@@ -1,5 +1,6 @@
 // Greenfoot Web: connects project, editor and runtime.
 import { $, el, showMenu, dialog, confirmDialog } from './ui.js';
+import { syntaxProblems } from './syntax.js';
 import { tipsFor } from './learning.js';
 import { worksheets } from './worksheets.js';
 import { createEditor } from './editor.js';
@@ -58,28 +59,97 @@ for (const tab of document.querySelectorAll('#tabs button')) tab.addEventListene
 // ---- Saving in the browser --------------------------------------------------
 
 let saveTimer = 0;
+let revision = 0;
+let pendingSave = null;
+let failed = false;
 
-function scheduleSave() {
-  $('saved').textContent = '';
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(save, 500);
-}
-
-async function save() {
-  clearTimeout(saveTimer);
-  saveTimer = 0;
-  if (!project) return;
-  try {
-    await storage.save(project);
-    localStorage.setItem('greenfoot-web:last', project.id);
-    $('saved').textContent = 'Im Browser gespeichert';
-  } catch (error) {
-    $('saved').textContent = 'Nicht gespeichert!';
-    print(`Das Projekt konnte nicht im Browser gespeichert werden (${error?.message || error}). Bitte als ZIP speichern.\n`, 'error');
+function saveState(state, message, info = message) {
+  $('storageInfo').hidden = false;
+  $('storageInfo').dataset.state = state;
+  $('saved').textContent = message;
+  $('storageInfo').title = info;
+  if ($('storageDialog')) {
+    $('storageState').textContent = info;
+    $('retrySave').hidden = state !== 'error';
   }
 }
+
+function scheduleSave() {
+  revision++;
+  saveState('pending', 'Speichert …');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 350);
+}
+
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  const target = project;
+  const version = ++revision;
+  saveState('pending', 'Speichert …');
+  const current = () => target === project && version === revision;
+  pendingSave = storage.save(target).then(() => {
+    if (!current()) return;
+    failed = false;
+    let info = 'Im Browser gespeichert. Unter „Projekte“ findest du deine lokalen Projekte.';
+    try { localStorage.setItem('greenfoot-web:last', target.id); }
+    catch { info = 'Gespeichert. Öffne das Projekt nach dem Neuladen über „Projekte“.'; }
+    saveState('saved', 'Im Browser gespeichert', info);
+  }, error => {
+    if (!current()) return;
+    const message = error?.name === 'QuotaExceededError'
+      ? 'Der Browserspeicher ist voll. Sichere dein Projekt jetzt als ZIP.'
+      : 'Der Browser konnte das Projekt nicht speichern. Sichere es jetzt als ZIP.';
+    saveState('error', 'Nicht gespeichert!', message);
+    if (!failed) print(message + '\n', 'error');
+    failed = true;
+  });
+  return pendingSave;
+}
+
+// Do not silently drop edits on a project change if IndexedDB failed.
+async function canSwitch() {
+  if (!project) return true;
+  let writing;
+  do {
+    writing = saveTimer ? save() : pendingSave;
+    await writing;
+  } while (writing !== pendingSave || saveTimer);
+  return !failed || confirmDialog('Ungespeicherte Änderungen',
+    'Der Browser konnte dein Projekt nicht sichern. Mit „Abbrechen“ kannst du zuerst eine ZIP-Kopie speichern.', 'Trotzdem wechseln');
+}
+
 addEventListener('pagehide', () => { if (saveTimer) save(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) save(); });
+
+$('storageInfo').onclick = () => {
+  const box = $('storageTemplate').content.firstElementChild.cloneNode(true);
+  document.body.append(box);
+  box.onclose = () => box.remove();
+  $('storageState').textContent = $('storageInfo').title;
+  $('retrySave').hidden = !failed;
+  $('retrySave').onclick = () => save();
+  $('backup').onclick = () => { box.close(); $('export').click(); };
+  $('closeStorage').onclick = () => box.close();
+  const persist = $('persist');
+  const note = $('persistenceStatus');
+  const report = granted => {
+    persist.hidden = granted || !navigator.storage?.persist;
+    note.textContent = granted ? 'Der Browser hat dauerhaften Speicher gewährt. Eine ZIP-Kopie bleibt sinnvoll.'
+      : 'Bei Platzmangel kann der Browser gespeicherte Projekte entfernen.';
+  };
+  report(false);
+  navigator.storage?.persisted?.().then(report).catch(() => report(false));
+  persist.onclick = async () => {
+    persist.disabled = true;
+    try {
+      if (await navigator.storage.persist()) return report(true);
+    } catch { /* Storage API may be disabled in managed profiles. */ }
+    note.textContent = 'Der Browser hat keinen dauerhaften Speicher gewährt. Nutze zusätzlich die ZIP-Sicherung.';
+    persist.disabled = false;
+  };
+  box.showModal();
+};
 
 // ---- Output -----------------------------------------------------------------
 
@@ -106,7 +176,7 @@ function print(text, kind = '') {
 const withoutNotices = text => text.replace(/^CheerpJ: [^\n]*\n/gm, '');
 const ownFrames = text => text.replace(/^\s*at (?:greenfoot|greenfootweb|java|jdk|sun)\.[^\n]*\n/gm, '');
 
-$('clearOutput').addEventListener('click', () => { $('output').replaceChildren(); });
+$('clearOutput').addEventListener('click', () => { $('output').replaceChildren(); showProblems(); });
 
 function goTo(path, line, column) {
   if (!project?.files.has(path)) return;
@@ -115,13 +185,71 @@ function goTo(path, line, column) {
   editor.goTo(line, column);
 }
 
+let nextIssue = 0;
+const checks = new Map();
+
+function cancelCheck(path) {
+  clearTimeout(checks.get(path));
+  checks.delete(path);
+}
+
+function checkSoon(path) {
+  cancelCheck(path);
+  const target = project;
+  checks.set(path, setTimeout(() => {
+    checks.delete(path);
+    if (project !== target || !target.files.has(path)) return;
+    const source = target.text(path);
+    const tree = editor.path === path ? editor.tree : null;
+    const found = syntaxProblems(source, tree).map(p => ({ ...p, file: path }));
+    const previous = problems.length;
+    problems = problems.filter(p => p.file !== path);
+    if (!found.length && previous === problems.length) return;
+    problems.push(...found);
+    showProblems();
+    renderClasses();
+    if (!$('tips').hidden && path === selected) showTips(true);
+  }, 400));
+}
+
+function goToProblem(p) {
+  if (!problems.includes(p)) return;
+  goTo(p.file, p.line, p.column);
+}
+
 function showProblems() {
-  for (const entry of $('output').querySelectorAll('.problem-entry')) entry.remove();
-  $('output').prepend(...problems.map(p => el('button', { className: 'problem-entry', onclick: () => p.file && goTo(p.file, p.line, p.column) },
-    `${p.file || 'Projekt'}${p.line > 0 ? `, Zeile ${p.line}` : ''}: ${p.text}`)));
-  if (problems.length) $('output').scrollTop = 0;
+  const output = $('output');
+  for (const entry of output.querySelectorAll('.problem-entry, .fix')) entry.remove();
+  const entries = [];
+  for (const p of problems) {
+    const location = `${p.live ? 'Syntax · ' : ''}${p.file || 'Projekt'}${p.line > 0 ? `, Zeile ${p.line}` : ''}`;
+    entries.push(el('button', { className: 'problem-entry', onclick: () => goToProblem(p) }, `${location}: ${p.text}`));
+    if (p.semicolon !== undefined) {
+      const original = project.text(p.file);
+      entries.push(el('button', { className: 'small fix', onclick: () => {
+        if (!problems.includes(p) || project.text(p.file) !== original) return;
+        goToProblem(p);
+        editor.insertSemicolon(p.semicolon);
+      } }, 'Semikolon einsetzen'));
+    }
+  }
+  output.prepend(...entries);
+  if (entries.length) output.scrollTop = 0;
+  nextIssue = 0;
+  const count = problems.filter(p => p.severity === 'error').length;
+  $('issueCount').hidden = !count;
+  $('issueCount').textContent = `${count} Fehler`;
   markProblems();
 }
+
+$('issueCount').onclick = () => {
+  const entries = problems.filter(p => p.severity === 'error');
+  if (!entries.length) return;
+  showTips(false);
+  const p = entries[nextIssue++ % entries.length];
+  goToProblem(p);
+  $('output').querySelectorAll('.problem-entry')[problems.indexOf(p)]?.scrollIntoView({ block: 'nearest' });
+};
 
 const markProblems = () => editor.showProblems(problems.filter(p => p.file === selected));
 
@@ -133,6 +261,7 @@ const editor = createEditor($('code'), {
     project.setText(path, text);
     if (path.endsWith('.java')) {
       markDirty(path);
+      checkSoon(path);
       if (!$('tips').hidden) {
         clearTimeout(tipTimer);
         tipTimer = setTimeout(() => showTips(true), 300);
@@ -159,6 +288,22 @@ const editor = createEditor($('code'), {
   },
 });
 
+function applyTheme() {
+  const theme = document.documentElement.dataset.theme;
+  const dark = theme === 'dark';
+  $('themeSwitch').setAttribute('aria-checked', String(dark));
+  $('themeLabel').textContent = dark ? 'Dunkel' : 'Hell';
+  editor.applyTheme();
+  if (frame.contentDocument?.documentElement) frame.contentDocument.documentElement.dataset.theme = theme;
+}
+$('themeSwitch').onclick = () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('greenfoot-web:theme', root.dataset.theme); } catch { /* Session only. */ }
+  applyTheme();
+};
+applyTheme();
+
 let tipTimer;
 function showTips(visible) {
   clearTimeout(tipTimer);
@@ -169,7 +314,7 @@ function showTips(visible) {
   $('output').hidden = $('clearOutput').hidden = active;
   if (!active) return;
   const path = selected;
-  const tips = tipsFor(project.text(path), dirty.has(path) ? [] : problems.filter(d => d.file === path), editor.line, editor.tree);
+  const tips = tipsFor(project.text(path), problems.filter(d => d.file === path && (d.live || !dirty.has(path))), editor.line, editor.tree);
   function display(index) {
     const tip = tips[index];
     $('tipText').replaceChildren(el('strong', {}, tip.title), el('p', {}, tip.text));
@@ -220,6 +365,7 @@ function select(path) {
   if (text) {
     editor.open(path, file.text);
     markProblems();
+    if (path.endsWith('.java') && phase === 'failed' && !problems.some(p => p.file === path)) checkSoon(path);
   } else {
     showPreview(path, file.bytes);
   }
@@ -324,6 +470,7 @@ let compileDone = null;
 let worldShown = () => {};
 
 function connectRuntime() {
+  applyTheme();
   runtime = frame.contentWindow.greenfootRuntime;
   runtime.connect(onEvent);
   runtime.setZoom(Number($('zoom').value));
@@ -368,7 +515,20 @@ async function translate() {
     const result = await done;
     if (target !== project) return { shown: false };
     compiled = result.ok ? result : null;
-    problems = result.diagnostics.map(d => ({ ...d, text: [explain(d), d.message].filter(Boolean).join('\n') }));
+    // Only attach compiler results to the source version that javac received.
+    for (const path of checks.keys()) if (!dirty.has(path)) cancelCheck(path);
+    const edits = problems.filter(p => p.live && dirty.has(p.file));
+    const fixes = new Map();
+    const diagnostics = result.diagnostics.filter(d => !dirty.has(d.file)).map(d => {
+      const message = { ...d, text: [explain(d), d.message].filter(Boolean).join('\n') };
+      if (d.code === 'compiler.err.expected' && d.message.includes("';'") && project.files.has(d.file)) {
+        if (!fixes.has(d.file)) fixes.set(d.file, syntaxProblems(project.text(d.file)));
+        const fix = fixes.get(d.file).find(p => p.line === d.line && p.column === d.column && p.semicolon !== undefined);
+        if (fix) message.semicolon = fix.semicolon;
+      }
+      return message;
+    });
+    problems = [...diagnostics, ...edits];
     phase = result.ok ? 'ready' : 'failed';
     showProblems();
     showTips(false);
@@ -377,7 +537,11 @@ async function translate() {
     $('worldSelect').hidden = worlds.length < 2;
     if (result.ok) $('worldSelect').replaceChildren(...worlds.map(w => el('option', { value: w.name, selected: w.name === result.world }, w.name)));
     if (!result.ok) {
-      const errors = problems.filter(p => p.severity === 'error');
+      const errors = diagnostics.filter(p => p.severity === 'error');
+      if (!errors.length && dirty.size) {
+        status('Geändert. Bitte erneut übersetzen.');
+        return { shown: false };
+      }
       status(errors.length === 1 ? 'Ein Fehler im Quelltext, siehe Ausgabe.' : `${errors.length} Fehler im Quelltext, siehe Ausgabe.`, 'error');
       if (errors[0]?.file && errors[0].file !== selected) select(errors[0].file);
       return { shown: false };
@@ -506,6 +670,7 @@ function restart() {
   world = null;
   compiled = null;
   problems = [];
+  showProblems();
   simulation = 'paused';
   phase = 'idle';
   compileDone?.reject(new Error('Java wird neu gestartet.'));
@@ -657,6 +822,7 @@ async function chooseImage(className) {
 
 async function deleteFile(path) {
   if (!await confirmDialog('Datei löschen', `„${path}“ wird aus dem Projekt gelöscht.`, 'Löschen')) return;
+  cancelCheck(path);
   project.files.delete(path);
   editor.forget(path);
   if (selected === path) deselect();
@@ -688,6 +854,7 @@ async function addProjectFile(path, file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (target !== project) return false;
   target.addBytes(path, bytes);
+  if (path.endsWith('.java')) checkSoon(path);
   if (!isWorksheet(path)) dirty.add(path);
   if (selected === path) select(path);
   scheduleSave();
@@ -706,8 +873,10 @@ $('addFile').addEventListener('click', async () => {
 // ---- Projects ---------------------------------------------------------------
 
 async function openProject(next) {
-  if (saveTimer) await save();
+  if (!await canSwitch()) return;
+  failed = false;
   sheets.close();
+  for (const path of checks.keys()) cancelCheck(path);
   project = next;
   $('classList').replaceChildren();
   $('resources').open = false;
@@ -719,6 +888,7 @@ async function openProject(next) {
   dirty = new Set();
   for (const { url } of urls.values()) URL.revokeObjectURL(url);
   urls = new Map();
+  $('issueCount').hidden = true;
   $('output').replaceChildren();
   $('worldSelect').replaceChildren();
   $('worldSelect').hidden = true;
@@ -727,7 +897,7 @@ async function openProject(next) {
   deselect();
   const classes = project.classes;
   const first = classes.find(c => c.parent === 'Actor' && /\bvoid\s+act\b/.test(maskJava(project.text(c.path)))) || classes[0];
-  if (first) select(first.path);
+  if (first) { select(first.path); checkSoon(first.path); }
   render();
   await save();
   if (project.paths.some(p => p.endsWith('.stride'))) print('Hinweis: Stride-Klassen werden nicht unterstützt, nur Java.\n', 'error');
@@ -784,7 +954,7 @@ async function projectDialog(first = false) {
     choices.append(el('h3', {}, 'Auf diesem Gerät gespeichert'));
     for (const entry of saved) {
       const row = el('div', { className: 'item' },
-        el('button', { type: 'button', className: 'name', onclick: choose(async () => { const loaded = await storage.load(entry.id); if (loaded) await openProject(loaded); }) },
+        el('button', { type: 'button', className: 'name', onclick: choose(async () => { if (entry.id === project?.id) return; const loaded = await storage.load(entry.id); if (loaded) await openProject(loaded); }) },
           el('span', {}, entry.name), el('small', { className: 'muted' }, new Date(entry.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }))),
         el('button', { type: 'button', className: 'more', title: `${entry.name} löschen`, 'aria-label': `${entry.name} löschen`, disabled: entry.id === project?.id, onclick: async () => {
           if (!await confirmDialog('Projekt löschen', `„${entry.name}“ wird von diesem Gerät gelöscht.`, 'Löschen')) return;
@@ -802,8 +972,14 @@ async function projectDialog(first = false) {
 $('open').addEventListener('click', () => projectDialog());
 
 $('export').addEventListener('click', async () => {
-  const blob = await project.toZip();
-  const link = el('a', { href: URL.createObjectURL(blob), download: `${project.name}.zip` });
+  const target = project;
+  let blob;
+  try { blob = await target.toZip(); }
+  catch {
+    await dialog({ title: 'Sicherung fehlgeschlagen', text: 'Das ZIP konnte nicht erstellt werden. Lass das Projekt geöffnet und versuche es erneut.', cancel: null });
+    return;
+  }
+  const link = el('a', { href: URL.createObjectURL(blob), download: `${target.name}.zip` });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 });

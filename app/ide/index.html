@@ -1,18 +1,28 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Greenfoot Web</title>
   <meta name="description" content="Java mit Greenfoot lernen. Projekte direkt im Browser öffnen, bearbeiten und ausprobieren.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script>
+    try {
+      if (localStorage.getItem('greenfoot-web:theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+    } catch { /* Optional browser preference. */ }
+  </script>
   <link rel="stylesheet" href="ide.css">
 </head>
 <body data-tab="world">
   <header>
     <strong><img src="icon.svg" width="28" height="28" alt="">Greenfoot Web</strong>
     <button id="projectName" class="quiet" title="Projekt umbenennen"></button>
-    <span id="saved" class="muted"></span>
+    <button id="storageInfo" class="quiet" title="Speicher auf diesem Gerät und ZIP-Sicherung" hidden>
+      <span id="saved" role="status"></span>
+    </button>
+    <button id="themeSwitch" role="switch" aria-label="Dunkelmodus" aria-checked="false" title="Hell oder dunkel">
+      <span class="track" aria-hidden="true"></span><span id="themeLabel">Hell</span>
+    </button>
     <nav aria-label="Projekt">
       <button id="worksheets" aria-pressed="false" aria-controls="sheetPanel" disabled>Arbeitsblätter</button>
       <button id="open">Projekte …</button>
@@ -56,6 +66,7 @@
               <circle cx="12" cy="12" r="1.6"/><circle cx="20" cy="12" r="1.6"/>
             </svg> Tipps
           </button>
+          <button id="issueCount" class="small" title="Zur nächsten Fehlerstelle" hidden></button>
           <button id="clearOutput" class="small quiet">Leeren</button>
         </h2>
         <div id="tips" hidden>
@@ -105,6 +116,22 @@
     <a href="https://cheerpj.com" rel="noopener">Built with CheerpJ</a>
     <button id="restart" class="quiet">Java neu starten</button>
   </footer>
+  <template id="storageTemplate">
+  <dialog id="storageDialog" aria-labelledby="storageTitle">
+    <h2 id="storageTitle">Auf diesem Gerät</h2>
+    <p id="storageState" role="status"></p>
+    <p>Die IDE speichert das Projekt in diesem Browserprofil. Deine Änderungen werden nicht an GitHub gesendet. Wer dasselbe Profil nutzt, kann deine Projekte öffnen.</p>
+    <p>Wenn du Websitedaten löschst oder privat surfst, können Projekte verloren gehen. Sichere wichtige Arbeit zusätzlich als ZIP.</p>
+    <p><strong>Auf dem iPad</strong><br>Wähle für lokale Downloads in den Safari-Einstellungen unter „Downloads“ den Ort „Auf meinem iPad“. Die ZIP findest du dann in der App „Dateien“.</p>
+    <p id="persistenceStatus" class="muted" role="status"></p>
+    <button id="persist" hidden>Dauerhaften Speicher anfragen</button>
+    <div class="buttons">
+      <button id="closeStorage">Schließen</button>
+      <button id="retrySave" hidden>Erneut speichern</button>
+      <button id="backup" class="primary">ZIP sichern</button>
+    </div>
+  </dialog>
+  </template>
   <input id="fileInput" type="file" hidden>
   <script type="module" src="ide.js"></script>
 </body>

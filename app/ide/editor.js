@@ -69,8 +69,7 @@ const KEYWORDS = [...RESERVED].filter(word => !templates.some(t => t.label === w
 const TYPES = ['Actor', 'World', 'Greenfoot', 'GreenfootImage', 'GreenfootSound', 'MouseInfo', 'Color', 'Font', 'String', 'Math', 'List', 'ArrayList', 'System']
   .map(label => ({ label, type: 'class' }));
 
-const dark = matchMedia('(prefers-color-scheme: dark)');
-const look = () => dark.matches ? oneDark : syntaxHighlighting(defaultHighlightStyle);
+const look = () => document.documentElement.dataset.theme === 'dark' ? oneDark : syntaxHighlighting(defaultHighlightStyle);
 
 export function createEditor(parent, { onChange, onSave, methodNames, classNames }) {
   const theme = new Compartment();
@@ -115,10 +114,14 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
   ];
   const fresh = text => EditorState.create({ doc: text, extensions });
   const view = new EditorView({ parent, state: fresh('') });
-  dark.addEventListener('change', () => view.dispatch({ effects: theme.reconfigure(look()) }));
 
   return {
     get path() { return current; },
+    applyTheme() { view.dispatch({ effects: theme.reconfigure(look()) }); },
+    insertSemicolon(at) {
+      view.dispatch({ changes: { from: at, insert: ';' }, selection: { anchor: at + 1 }, scrollIntoView: true, userEvent: 'input.fix' });
+      view.focus();
+    },
     open(path, text, readOnly = false) {
       if (current) states.set(current, view.state);
       current = null; // replacing the state is not an edit
@@ -133,6 +136,7 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
       states.clear();
       current = null;
       view.setState(fresh(''));
+      view.dispatch({ effects: theme.reconfigure(look()) });
     },
     forget(path) {
       states.delete(path);

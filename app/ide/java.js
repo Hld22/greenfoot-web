@@ -119,6 +119,16 @@ ${actor ? `    /**
 
 // German explanations for the compiler errors beginners meet most often.
 const EXPLANATIONS = [
+  [/^compiler\.err\.unclosed\.comment/, () => 'Am Ende des Kommentars fehlt */.'],
+  [/^compiler\.err\.unclosed\.char\.lit/, () => 'Schließe das Zeichen mit einem einfachen Anführungszeichen. Für Text brauchst du doppelte Anführungszeichen.'],
+  [/^compiler\.err\.empty\.char\.lit/, () => 'Zwischen den einfachen Anführungszeichen muss genau ein Zeichen stehen.'],
+  [/^compiler\.err\.illegal\.escape\.char/, () => 'Nach dem umgekehrten Schrägstrich steht ein ungültiges Zeichen. Für einen Zeilenumbruch nutze \\n.'],
+  [/^compiler\.err\.illegal\.char/, () => 'Dieses Zeichen ist in Java hier nicht erlaubt. Prüfe auch, ob die Tastatur gerade Anführungszeichen in typografische umgewandelt hat.'],
+  [/^compiler\.err\.invalid\.meth\.decl\.ret\.type\.req/, () => 'Vor dem Methodennamen fehlt der Rückgabetyp, zum Beispiel void. Ein Konstruktor muss exakt wie die Klasse heißen.'],
+  [/^compiler\.err\.break\.outside/, () => 'break braucht eine Schleife oder eine switch-Anweisung. Prüfe deine geschweiften Klammern.'],
+  [/^compiler\.err\.continue\.outside/, () => 'continue kann nur innerhalb einer Schleife zum nächsten Durchlauf springen.'],
+  [/^compiler\.err\.non-static\.cant\.be\.ref/, () => 'Für diesen Aufruf brauchst du ein Objekt. Prüfe, ob die umgebende Methode static sein soll.'],
+  [/^compiler\.err\.cant\.assign\.val\.to\.final/, () => 'Dieser Wert ist mit final festgelegt und kann nicht erneut gesetzt werden.'],
   [/^compiler\.err\.expected/, m => /';'/.test(m) ? 'Hier fehlt ein Semikolon.' : /'\)'/.test(m) ? 'Hier fehlt eine schließende Klammer „)“.' : /'\('/.test(m) ? 'Hier fehlt eine öffnende Klammer „(“.' : /<identifier>/.test(m) ? 'Hier wird ein Name erwartet. Steht eine Anweisung außerhalb einer Methode?' : 'Hier fehlt ein Zeichen.'],
   [/^compiler\.err\.premature\.eof/, () => 'Am Ende der Datei fehlt mindestens eine schließende geschweifte Klammer „}“.'],
   [/^compiler\.err\.cant\.resolve/, m => {

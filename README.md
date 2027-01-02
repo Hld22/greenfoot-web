@@ -16,6 +16,20 @@ Greenfoot im Browser, ohne Installation: Projekte öffnen, Java schreiben, über
 
 [Eigene Projekte mit Arbeitsblättern vorbereiten](projects/README.md) · [Daten und Lizenzen](https://hld22.github.io/greenfoot-web/licenses/)
 
+## Speichern auf dem iPad
+
+Projekte mit Quelltexten, Bildern, Klängen und PDFs bleiben in der lokalen Browserdatenbank (IndexedDB). Schüleränderungen erzeugen weder GitHub-Dateien noch Commits. Öffne die IDE im selben Browserprofil, um dort weiterzuarbeiten. Jede Person sollte ein eigenes Profil haben.
+
+Tippe auf „Im Browser gespeichert“, um auf unterstützten Geräten dauerhaften Speicher anzufragen. Safari entscheidet, ob die Anfrage bewilligt wird. Bei „Nicht gespeichert!“ kannst du die Speicherung erneut versuchen oder sofort eine ZIP-Kopie herunterladen. Die Anzeige bestätigt eine Speicherung im Browser und sagt nichts über eine Sicherung in der App „Dateien“ aus.
+
+Für eine zusätzliche lokale Kopie wählst du in den Safari-Einstellungen unter „Downloads“ den Ort „Auf meinem iPad“. Tippe dann in der IDE auf „Als ZIP speichern“. Die ZIP kannst du unter „Projekte“ wieder öffnen.
+
+## Fehler erkennen und Darstellung wählen
+
+Nach einer kurzen Schreibpause prüft die IDE den Java-Text lokal. Unter „Ausgabe“ kannst du die Meldungen antippen und mit dem Fehlerzähler zwischen den Stellen springen. Bei erkannten fehlenden Semikolons erscheint „Semikolon einsetzen“. Diese Änderung kannst du rückgängig machen. „Übersetzen“ überprüft zusätzlich das gesamte Projekt mit dem Java-Compiler, etwa auf falsche Typen und unbekannte Namen.
+
+Die IDE startet hell. Der Schalter „Hell“ oder „Dunkel“ ändert Oberfläche, Editor und Weltbedienung. Die Wahl bleibt für dieses Browserprofil gespeichert.
+
 ## Was geht
 
 - Projekte als ZIP oder GFAR öffnen und als ZIP speichern, das sich wieder in Greenfoot öffnen lässt. Alte Projekte behalten ihre Zeichenkodierung (windows-1252).

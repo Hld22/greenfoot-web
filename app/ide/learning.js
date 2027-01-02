@@ -40,7 +40,7 @@ export function tipsFor(source, diagnostics = [], cursorLine = 1, tree = java().
   const tips = [];
   const add = (line, title, text) => tips.push({ line, title, text });
   for (const d of diagnostics.filter(d => d.severity === 'error')) {
-    add(d.line, 'Beim Übersetzen', explain(d) || d.message || d.text);
+    add(d.line, d.live ? 'Syntax prüfen' : 'Beim Übersetzen', explain(d) || d.message || d.text);
   }
   const masked = maskJava(source);
   const stack = [];

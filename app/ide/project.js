@@ -177,8 +177,16 @@ function open() {
   return database ??= new Promise((resolve, reject) => {
     const request = indexedDB.open('greenfoot-web', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('projects', { keyPath: 'id' });
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => { db.close(); database = null; };
+      db.onclose = () => { database = null; };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
+  }).catch(error => {
+    database = null;
+    throw error;
   });
 }
 
