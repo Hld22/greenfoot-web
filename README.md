@@ -16,6 +16,13 @@ Greenfoot im Browser, ohne Installation: Projekte öffnen, Java schreiben, über
 
 [Eigene Projekte mit Arbeitsblättern vorbereiten](projects/README.md) · [Daten und Lizenzen](https://hld22.github.io/greenfoot-web/licenses/)
 
+## Platz für Code und Bühne
+
+- Ziehe die beiden senkrechten Griffe mit der Maus oder einem Finger. Bei ausgewähltem Griff gehen auch die Pfeiltasten. Mit gedrückter Umschalttaste sind die Schritte größer. Ein Doppelklick, die Eingabetaste oder „Ansicht → Breiten zurücksetzen“ stellt die Ausgangsbreiten wieder her.
+- Der Browser merkt sich die Aufteilung. Im Querformat mit ausreichend Platz erscheinen drei Spalten. Auf schmaleren Tablets ab 760 Pixeln kannst du unter „Ansicht“ zwischen Tabs und „Drei Bereiche nebeneinander“ wechseln. Beim Lesen eines Arbeitsblatts verschiebt der rechte Griff die Grenze zur PDF.
+- „Ansicht → Quelltext im Fokus“ pausiert eine laufende Simulation und gibt dem Code die ganze Breite. Mit „Fokus beenden“ oder Esc kommst du zurück. Der optionale Zeilenumbruch unter „Ansicht“ verändert nur die Darstellung.
+- Im Klassenbaum zeigt die hohle Dreiecksspitze zur Oberklasse. Unterklassen mit derselben Oberklasse teilen sich eine Verbindung. Die Anzeige folgt den `extends`-Angaben und nennt unter dem Baum die direkte Oberklasse der gewählten Klasse.
+
 ## Mit dem eigenen Code lernen
 
 - Klicke auf den Dateinamen über dem Editor. Wähle eine Methode oder einen Konstruktor, um direkt zur Definition zu springen.
@@ -72,6 +79,8 @@ Nach Änderungen unter `java/` oder `tools/vendor.js` bauen und die Dateien in `
 Mehr dazu: [Architektur](docs/ARCHITECTURE.md), [Tests](tests/README.md), [Beispielprojekte](projects/README.md).
 
 ## Lizenzen
+
+© 2027 Hauke Held · Konzept und Gestaltung der Lernumgebung Greenfoot Web. Die Lizenzen der eingebundenen Komponenten bleiben unberührt.
 
 Die Engine stammt aus Greenfoot 3.7.1 (GPL v2 mit Classpath Exception). Alle Lizenztexte und Quellen stehen unter [licenses/](licenses/).
 

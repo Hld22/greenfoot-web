@@ -97,9 +97,8 @@ export class Project {
     this.setText('project.greenfoot', lines.join('\n') + '\n');
   }
 
-  imageOf(className) {
+  imageOf(className, classes = new Map(this.classes.map(c => [c.name, c]))) {
     const seen = new Set();
-    const classes = new Map(this.classes.map(c => [c.name, c]));
     for (let name = className; name && !seen.has(name); name = classes.get(name)?.parent) {
       seen.add(name);
       const image = this.property(`class.${name}.image`);
