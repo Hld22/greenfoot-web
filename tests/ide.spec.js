@@ -160,3 +160,17 @@ test('scales the world independently of tempo and still addresses the right cell
     await zoom.evaluate(range => { range.value = '100'; range.dispatchEvent(new Event('input')); });
   }
 });
+
+test('automatic checkpoints only capture sources that javac accepted', async ({ ide }) => {
+  const { page } = ide;
+  await ide.load({ 'Welt.java': world(), 'Figur.java': figur('move(1);') });
+  await ide.setSource('Figur', figur('move(2)'));
+  await page.click('#compile');
+  await expect(ide.status).toContainText('Ein Fehler');
+  await page.click('#history');
+  await expect(page.locator('.checkpoint')).toHaveCount(1);
+  await page.getByText('Als Kopie öffnen').click();
+  await expect(page.locator('#projectName')).toContainText('(Kopie)');
+  await expect(ide.status).toHaveText('Bereit.');
+  await expect(page.locator('.cm-content')).toContainText('move(1);');
+});

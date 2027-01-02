@@ -2,6 +2,9 @@
 import { $, el, showMenu, dialog, confirmDialog } from './ui.js';
 import { syntaxProblems } from './syntax.js';
 import { tipsFor } from './learning.js';
+import { showHistory } from './history.js';
+import { ipadKeys } from './ipad.js';
+import { showQuiz, methodMenu } from './practice.js';
 import { worksheets } from './worksheets.js';
 import { createEditor } from './editor.js';
 import { Project, storage, isImage, isSound, isWorksheet } from './project.js';
@@ -35,7 +38,7 @@ function refresh() {
   const loaded = !!project;
   const working = phase === 'booting' || phase === 'compiling';
   const running = isRunning();
-  for (const id of ['export', 'newClass', 'addFile', 'worksheets']) $(id).disabled = !loaded;
+  for (const id of ['export', 'newClass', 'addFile', 'worksheets', 'history']) $(id).disabled = !loaded;
   $('compile').disabled = !loaded || working;
   // With changed sources the buttons compile first, so they stay usable without a world.
   const usable = loaded && !working && (!!world || dirty.size > 0 || !compiled);
@@ -122,6 +125,7 @@ async function canSwitch() {
 addEventListener('pagehide', () => { if (saveTimer) save(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) save(); });
 
+$('history').onclick = () => showHistory(project, openProject);
 $('storageInfo').onclick = () => {
   const box = $('storageTemplate').content.firstElementChild.cloneNode(true);
   document.body.append(box);
@@ -130,6 +134,7 @@ $('storageInfo').onclick = () => {
   $('retrySave').hidden = !failed;
   $('retrySave').onclick = () => save();
   $('backup').onclick = () => { box.close(); $('export').click(); };
+  $('openHistory').onclick = () => { box.close(); $('history').click(); };
   $('closeStorage').onclick = () => box.close();
   const persist = $('persist');
   const note = $('persistenceStatus');
@@ -328,13 +333,18 @@ function showTips(visible) {
   }
   display(0);
 }
+const showKeys = ipadKeys(editor);
 function learningControls() {
-  $('clip').disabled = $('complete').disabled = !selected?.endsWith('.java');
+  const java = !!selected?.endsWith('.java');
+  $('clip').disabled = $('complete').disabled = $('fileTitle').disabled = !java;
+  showKeys(java);
   showTips(!$('tips').hidden);
 }
 $('showOutput').onclick = () => showTips(false);
 $('clip').onclick = () => showTips($('tips').hidden);
 $('complete').onclick = () => editor.complete();
+$('fileTitle').onclick = () => methodMenu(editor, project.text(selected));
+$('quiz').onclick = () => showQuiz(editor, project.text(selected));
 
 const sheets = worksheets({
   getProject: () => project, pickFile, add: addProjectFile, remove: deleteFile,
@@ -508,6 +518,7 @@ async function translate() {
     await runtimeReady();
     if (target !== project) return { shown: false };
     dirty.clear(); // forRuntime snapshots synchronously, then packs asynchronously
+    const snapshot = target.snapshot();
     const { zip, files } = await target.forRuntime();
     const done = new Promise((resolve, reject) => { compileDone = { resolve, reject }; });
     const shown = new Promise(resolve => { worldShown = resolve; });
@@ -515,6 +526,9 @@ async function translate() {
     const result = await done;
     if (target !== project) return { shown: false };
     compiled = result.ok ? result : null;
+    if (result.ok) storage.checkpoint(target.id, snapshot).catch(() => {
+      if (project === target) print('Der Verlauf konnte nicht gespeichert werden. Sichere dein Projekt als ZIP.\n', 'error');
+    });
     // Only attach compiler results to the source version that javac received.
     for (const path of checks.keys()) if (!dirty.has(path)) cancelCheck(path);
     const edits = problems.filter(p => p.live && dirty.has(p.file));
@@ -957,7 +971,7 @@ async function projectDialog(first = false) {
         el('button', { type: 'button', className: 'name', onclick: choose(async () => { if (entry.id === project?.id) return; const loaded = await storage.load(entry.id); if (loaded) await openProject(loaded); }) },
           el('span', {}, entry.name), el('small', { className: 'muted' }, new Date(entry.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }))),
         el('button', { type: 'button', className: 'more', title: `${entry.name} löschen`, 'aria-label': `${entry.name} löschen`, disabled: entry.id === project?.id, onclick: async () => {
-          if (!await confirmDialog('Projekt löschen', `„${entry.name}“ wird von diesem Gerät gelöscht.`, 'Löschen')) return;
+          if (!await confirmDialog('Projekt löschen', `„${entry.name}“ wird mit dem gesamten Verlauf von diesem Gerät gelöscht.`, 'Löschen')) return;
           await storage.remove(entry.id);
           row.remove();
         } }, '✕'));
