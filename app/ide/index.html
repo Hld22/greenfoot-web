@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Greenfoot Web</title>
+  <meta name="description" content="Java mit Greenfoot lernen. Projekte direkt im Browser öffnen, bearbeiten und ausprobieren.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="ide.css">
 </head>
 <body data-tab="world">
   <header>
-    <strong>Greenfoot Web</strong>
+    <strong><img src="icon.svg" width="28" height="28" alt="">Greenfoot Web</strong>
     <button id="projectName" class="quiet" title="Projekt umbenennen"></button>
     <span id="saved" class="muted"></span>
     <nav aria-label="Projekt">
+      <button id="worksheets" aria-pressed="false" aria-controls="sheetPanel" disabled>Arbeitsblätter</button>
       <button id="open">Projekte …</button>
       <button id="export" disabled>Als ZIP speichern</button>
     </nav>
@@ -25,15 +28,41 @@
     <section id="classes" aria-label="Klassen und Dateien">
       <h2>Klassen <button id="newClass" class="small" disabled>Neu …</button></h2>
       <div id="classList"></div>
-      <h2>Dateien <button id="addFile" class="small" disabled>Hinzufügen …</button></h2>
-      <div id="fileList"></div>
+      <details id="resources">
+        <summary>Dateien <span id="fileCount"></span></summary>
+        <div id="fileList"></div>
+        <button id="addFile" class="small" disabled>Dateien hinzufügen …</button>
+      </details>
+      <details id="legend">
+        <summary>Farben im Code</summary>
+        <ul><li class="scope-class">Klasse</li><li class="scope-method">Methode oder Konstruktor</li><li class="scope-branch">Entscheidung oder Block</li><li class="scope-loop">Schleife</li></ul>
+        <small>Die Farbe erscheint, sobald beide geschweiften Klammern da sind. Der Pfeil am Zeilenrand klappt den Block ein.</small>
+      </details>
     </section>
     <section id="editor" aria-label="Quelltext">
-      <h2><span id="fileTitle">Quelltext</span> <button id="compile" class="small" disabled title="Strg+S">Übersetzen</button></h2>
+      <h2><span id="fileTitle">Quelltext</span> <button id="complete" class="small" title="Vorschläge anzeigen (Strg + Leertaste)" disabled>Vorschläge</button>
+        <button id="compile" class="small" disabled title="Strg+S">Übersetzen</button></h2>
       <div id="code"></div>
       <div id="preview" hidden></div>
       <div id="messages">
-        <h2>Ausgabe <button id="clearOutput" class="small">Leeren</button></h2>
+        <h2><button id="showOutput" class="small" aria-pressed="true" aria-controls="output">Ausgabe</button>
+          <button id="clip" class="small" aria-label="Büroklammer – Tipps zum Code" aria-pressed="false" aria-controls="tips" disabled>
+            <svg viewBox="0 0 28 30" width="23" height="25" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" transform="rotate(13 14 15)">
+                <path d="M22 10v10a8 8 0 0 1-16 0V8a6 6 0 0 1 12 0v12a3.5 3.5 0 0 1-7 0V9"/>
+                <path d="M12 19q2 2 4 0" stroke-width="1.5"/>
+              </g>
+              <g fill="white" stroke="currentColor" stroke-width="1.4"><circle cx="11" cy="12" r="4"/><circle cx="19" cy="12" r="4"/></g>
+              <circle cx="12" cy="12" r="1.6"/><circle cx="20" cy="12" r="1.6"/>
+            </svg> Tipps
+          </button>
+          <button id="clearOutput" class="small quiet">Leeren</button>
+        </h2>
+        <div id="tips" hidden>
+          <div id="tipText" aria-live="polite"></div>
+          <div class="tip-actions"><button id="tipLine" class="small"></button><button id="tipNext" class="small"></button></div>
+          <small class="muted">Die Büroklammer prüft deinen Code mit lokalen Regeln. Mit „Übersetzen“ bekommst du die Java-Fehler.</small>
+        </div>
         <div id="output" role="log" tabindex="0"></div>
       </div>
     </section>
@@ -50,12 +79,29 @@
         <button id="run" class="primary" disabled>Start</button>
         <button id="reset" disabled>Reset</button>
         <label>Tempo <input id="speed" type="range" min="1" max="100" value="50"></label>
+        <label>Zoom <input id="zoom" type="range" min="50" max="150" step="5" value="100" aria-label="Zoom der Welt"><output id="zoomValue" for="zoom">100 %</output></label>
       </div>
     </section>
+    <aside id="sheetPanel" aria-label="Arbeitsblätter zum Projekt" hidden>
+      <h2>
+        <select id="sheetSelect" aria-label="Arbeitsblatt auswählen"></select>
+        <button id="addSheet" class="small">PDF hinzufügen</button>
+        <button id="closeSheet" class="small" aria-label="Arbeitsblatt schließen">✕</button>
+      </h2>
+      <div id="sheetEmpty">Für dieses Projekt gibt es noch kein Arbeitsblatt. Füge eine PDF hinzu oder öffne das Beispiel Käfergarten.</div>
+      <div id="sheetView" hidden>
+        <div id="sheetLinks">
+          <a id="sheetOpen" target="_blank" rel="noopener noreferrer">Im neuen Tab öffnen ↗</a>
+          <a id="sheetDownload">PDF speichern</a>
+          <button id="removeSheet" class="small quiet">Entfernen</button>
+        </div>
+        <div id="sheetDocument"></div>
+      </div>
+    </aside>
   </main>
   <footer>
     <span>Greenfoot 3.7.1 (GPL v2 mit Classpath Exception)</span>
-    <a href="../../licenses/">Lizenzen</a>
+    <a href="../../licenses/" target="_blank" rel="noopener">Lizenzen &amp; Daten</a>
     <a href="https://cheerpj.com" rel="noopener">Built with CheerpJ</a>
     <button id="restart" class="quiet">Java neu starten</button>
   </footer>

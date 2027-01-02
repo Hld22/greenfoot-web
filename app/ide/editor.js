@@ -1,13 +1,44 @@
 // Java editor based on CodeMirror 6, with one undo history per file.
 import {
-  EditorState, EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars,
+  EditorState, EditorView, ViewPlugin, Decoration, syntaxTree, foldGutter, foldKeymap, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars,
   defaultKeymap, history, historyKeymap, indentWithTab, indentUnit, bracketMatching, indentOnInput, syntaxHighlighting, defaultHighlightStyle,
-  autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completeAnyWord, search, searchKeymap, highlightSelectionMatches,
+  autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, startCompletion, snippetCompletion, search, searchKeymap, highlightSelectionMatches,
   setDiagnostics, lintGutter, java, oneDark, Compartment,
 } from '../vendor/vendor.js';
-import { RESERVED } from './java.js';
+import { RESERVED, maskJava } from './java.js';
+import { blockLines } from './learning.js';
 
-const method = (label, type, info) => ({ label, detail: type, info, type: 'method', apply: label.replace(/\(.*\)/, '()') });
+const blocks = ViewPlugin.fromClass(class {
+  constructor(view) { this.draw(view); }
+  update(update) {
+    if (update.docChanged || update.viewportChanged || syntaxTree(update.state) !== syntaxTree(update.startState)) this.draw(update.view);
+  }
+  draw(view) {
+    const ranges = blockLines(syntaxTree(view.state), view.state.doc, view.viewport);
+    this.decorations = Decoration.set(Array.from(ranges, ([at, css]) => Decoration.line({ class: css }).range(at)), true);
+  }
+}, { decorations: plugin => plugin.decorations });
+
+function method(label, detail, info) {
+  const name = label.slice(0, label.indexOf('('));
+  const signature = label.slice(label.indexOf('(') + 1, -1).trim();
+  const params = signature ? signature.split(',').map(p => '#{' + p.trim().split(/\s+/).pop() + '}') : [];
+  const call = snippetCompletion(name + '(' + params.join(', ') + ')#{}', { label, detail, info, type: 'method' });
+  const insert = call.apply;
+  call.apply = (view, completion, from, to) => {
+    if (view.state.sliceDoc(to, to + 1) === '(') {
+      view.dispatch({ changes: { from, to, insert: name }, selection: { anchor: from + name.length + 1 }, userEvent: 'input.complete' });
+    } else insert(view, completion, from, to);
+  };
+  return call;
+}
+
+const templates = [
+  ['if', 'if (#{Bedingung}) {\n\t#{}\n}', 'Wenn die Bedingung wahr ist'],
+  ['while', 'while (#{Bedingung}) {\n\t#{}\n}', 'Solange die Bedingung wahr ist'],
+  ['for', 'for (int i = 0; i < #{Anzahl}; i++) {\n\t#{}\n}', 'Eine feste Anzahl an Wiederholungen'],
+].map(([label, code, info]) => snippetCompletion(code, { label, detail: 'Block', info, type: 'keyword', boost: 2 }));
+
 const API = [
   method('move(int distance)', 'void', 'Bewegt den Akteur in seine Blickrichtung.'),
   method('turn(int amount)', 'void', 'Dreht den Akteur um den Winkel.'),
@@ -34,7 +65,7 @@ const API = [
   method('System.out.println(String text)', 'void', 'Schreibt in die Ausgabe.'),
 ];
 
-const KEYWORDS = [...RESERVED].map(label => ({ label, type: 'keyword', boost: -1 }));
+const KEYWORDS = [...RESERVED].filter(word => !templates.some(t => t.label === word)).map(label => ({ label, type: 'keyword', boost: -1 }));
 const TYPES = ['Actor', 'World', 'Greenfoot', 'GreenfootImage', 'GreenfootSound', 'MouseInfo', 'Color', 'Font', 'String', 'Math', 'List', 'ArrayList', 'System']
   .map(label => ({ label, type: 'class' }));
 
@@ -44,24 +75,41 @@ const look = () => dark.matches ? oneDark : syntaxHighlighting(defaultHighlightS
 export function createEditor(parent, { onChange, onSave, methodNames, classNames }) {
   const theme = new Compartment();
   const writable = new Compartment();
+  const shading = new Compartment();
   const states = new Map();
   let current = null;
 
   const complete = context => {
-    const word = context.matchBefore(/(?:Greenfoot|System\.out)\.\w*|\w+/);
-    if (!word || word.from === word.to && !context.explicit) return null;
-    const own = methodNames().map(name => ({ label: name + '()', type: 'method', detail: 'Projekt', boost: 1 }));
-    const classes = classNames().map(label => ({ label, type: 'class', detail: 'Projekt', boost: 1 }));
-    return { from: word.from, options: [...own, ...classes, ...API, ...TYPES, ...KEYWORDS], validFor: /^[\w.]*$/ };
+    if (!current?.endsWith('.java')) return null;
+    const token = syntaxTree(context.state).resolveInner(context.pos, -1);
+    if (/Comment|StringLiteral|CharacterLiteral|TextBlock/.test(token.name)) return null;
+    const word = context.matchBefore(/(?:Greenfoot|System\.out)\.[\p{L}\p{N}_$]*|[\p{L}_$][\p{L}\p{N}_$]*/u);
+    const from = word?.from ?? context.pos;
+    const prefix = context.state.sliceDoc(Math.max(0, from - 30), from);
+    const member = /(?:this|getWorld\(\))\.$/.test(prefix);
+    if (!word && !context.explicit && !member) return null;
+    const qualified = word?.text.includes('.');
+    const world = prefix.endsWith('getWorld().');
+    const own = methodNames(current).map(signature => ({ ...method(signature, 'Projekt', 'Methode aus deiner Klasse oder einer Oberklasse.'), boost: 4 }));
+    const classes = classNames().map(label => ({ label, type: 'class', detail: 'Projekt', boost: 2 }));
+    const variables = new Set();
+    const before = maskJava(context.state.sliceDoc(0, from));
+    for (const match of before.matchAll(/(?:\b(?:boolean|byte|short|int|long|float|double|char|var)|\b[A-ZÄÖÜ]\w*)\s+([\p{L}_$][\p{L}\p{N}_$]*)\s*(?=[=;,)])/gu)) variables.add(match[1]);
+    const locals = [...variables].map(label => ({ label, type: 'variable', detail: 'Variable', boost: 2 }));
+    const api = qualified ? API.filter(item => item.label.startsWith(word.text.split('.')[0] + '.'))
+      : world ? API.filter(item => /^(?:addObject|removeObject|getObjects|getWidth|getHeight|setBackground|setPaintOrder|showText)\(/.test(item.label))
+      : API;
+    const options = qualified || world ? api : [...own, ...locals, ...classes, ...templates, ...api, ...TYPES, ...KEYWORDS];
+    return { from, options, validFor: /^[\p{L}\p{N}_$]*$/u };
   };
 
   const extensions = [
-    lineNumbers(), lintGutter(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(), indentOnInput(), bracketMatching(),
+    lineNumbers(), foldGutter(), lintGutter(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(), indentOnInput(), bracketMatching(),
     closeBrackets(), highlightActiveLine(), highlightSelectionMatches(), search({ top: true }), java(), indentUnit.of('    '), EditorState.tabSize.of(4),
-    autocompletion({ override: [complete, completeAnyWord] }),
-    keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (onSave(), true) }, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+    autocompletion({ override: [complete], activateOnTypingDelay: 140 }),
+    keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (onSave(), true) }, ...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...completionKeymap, ...foldKeymap, indentWithTab]),
     theme.of(look()),
-    writable.of([]),
+    writable.of([]), shading.of([]),
     EditorView.contentAttributes.of({ 'aria-label': 'Quelltext', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' }),
     EditorView.updateListener.of(update => { if (update.docChanged && current) onChange(current, update.state.doc.toString()); }),
   ];
@@ -76,7 +124,7 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
       current = null; // replacing the state is not an edit
       const saved = states.get(path);
       view.setState(saved && saved.doc.toString() === text ? saved : fresh(text));
-      view.dispatch({ effects: [theme.reconfigure(look()), writable.reconfigure(EditorState.readOnly.of(readOnly))] });
+      view.dispatch({ effects: [theme.reconfigure(look()), shading.reconfigure(path.endsWith('.java') ? blocks : []), writable.reconfigure(EditorState.readOnly.of(readOnly))] });
       current = path;
     },
     /** Replaces the text as an undoable edit. */
@@ -105,6 +153,9 @@ export function createEditor(parent, { onChange, onSave, methodNames, classNames
       view.focus();
     },
     focus() { view.focus(); },
+    complete() { view.focus(); startCompletion(view); },
+    get tree() { return syntaxTree(view.state); },
+    get line() { return view.state.doc.lineAt(view.state.selection.main.head).number; },
   };
 }
 

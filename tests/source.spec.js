@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import JSZip from 'jszip';
 import { describeSource, explain, insertPrepare, validClassName } from '../app/ide/java.js';
 import { Project } from '../app/ide/project.js';
+import { tipsFor } from '../app/ide/learning.js';
 
 test('reads class name and parent, ignoring comments and strings', () => {
   expect(describeSource('// class Falsch extends World\n/* class X */ public abstract class Käfer extends Actor {')).toEqual({ abstract: true, kind: 'class', name: 'Käfer', parent: 'Actor' });
@@ -76,4 +77,27 @@ test('reads and writes project settings', () => {
 test('rejects archives that are not scenarios', async () => {
   await expect(Project.fromZip(new File(['kein zip'], 'x.zip'))).rejects.toThrow('kein lesbares ZIP');
   await expect(Project.fromZip(await archive({ 'a.txt': 'x' }))).rejects.toThrow('kein Greenfoot-Szenario');
+});
+
+test('clip finds open braces and likely mistakes without reading comments as code', () => {
+  const tips = tipsFor('class Käfer {\n  // }\n  void act() {\n    if (x = 2) { move(1); }\n    String s = "}";\n  }');
+  expect(tips[0]).toMatchObject({ title: 'Block noch offen', line: 1 });
+  expect(tips.some(t => t.line === 4 && t.title.includes('Vergleich'))).toBeTruthy();
+  expect(tipsFor('class A { void act(){ if (x == 2) {} } }').some(t => t.title.includes('Vergleich'))).toBeFalsy();
+  expect(tipsFor('class A {}', [{ severity: 'error', line: 2, code: 'compiler.err.expected', message: "';' expected" }])[0].text).toContain('Semikolon');
+});
+
+test('worksheets survive ZIP export, but are never sent to Java', async () => {
+  const pdf = Buffer.from('%PDF-1.6\nabc\n%%EOF');
+  const project = await Project.fromZip(await archive({ 'P/A.java': 'class A {}', 'P/Arbeitsblätter/Ä.PDF': pdf }));
+  const { files, zip } = await project.forRuntime();
+  expect(files.has('Arbeitsblätter/Ä.PDF')).toBe(false);
+  expect((await JSZip.loadAsync(zip)).file(/\.pdf$/i)).toHaveLength(0);
+  const reopened = await Project.fromZip(await project.toZip());
+  expect(Buffer.from(reopened.files.get('Arbeitsblätter/Ä.PDF').bytes)).toEqual(pdf);
+});
+
+test('clip distinguishes an empty body from a valid nested call and do-while', () => {
+  const hints = tipsFor('class A {\n void act() {\n  if (Greenfoot.isKeyDown("right")) laufe(0);\n  do { move(1); } while (x);\n  if (ok());\n }\n}');
+  expect(hints.filter(t => t.title === 'Leere Anweisung').map(t => t.line)).toEqual([5]);
 });

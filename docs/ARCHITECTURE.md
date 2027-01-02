@@ -39,3 +39,13 @@ In CheerpJ laufen alle Java-Threads im selben Browser-Thread. Eine Endlosschleif
 - `greenfoot/sound/SoundFactory.java`: spielt Klänge über Web Audio.
 - `javafx/scene/input/`: nur die beiden Aufzählungen, die die Engine für Tasten und Maus braucht.
 - Entfernt: Desktop-Oberfläche, BlueJ, JavaFX, Stride, Export, MP3-Decoder.
+
+## Editor und Arbeitsblätter
+
+`editor.js` verwendet den Java-Syntaxbaum von CodeMirror für farbige, vollständig geklammerte Blöcke im sichtbaren Bereich. `learning.js` sammelt die Zeilenstile und erzeugt lokale Hinweise. Die Hinweise beruhen auf einfachen Mustern und Compiler-Diagnosen. Der Quelltext wird nicht an eine KI geschickt.
+
+`worksheets.js` liest PDFs aus der Dateiliste des aktuellen Projekts. Das Umschalten zwischen Welt und Blatt behält Editor und Laufzeit bei. Beim Schließen oder Wechseln gibt die IDE die temporäre Objekt-URL wieder frei. `Project.forRuntime()` lässt die PDFs aus dem Archiv für Java weg.
+
+## Veröffentlichung
+
+GitHub Pages liefert die eingecheckten Dateien aus `main` aus. Der Einstieg unter `/greenfoot-web/` führt zur IDE. Nach Änderungen an den Bibliotheken `npm run build:vendor` ausführen und das Ergebnis mit einchecken. Nach dem Merge den Pages-Lauf, die Startseite, das Beispiel mit Welt und PDF sowie den ZIP-Export prüfen.

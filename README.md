@@ -1,8 +1,20 @@
 # Greenfoot Web
 
-Greenfoot im Browser, ohne Installation: Projekte öffnen, Java schreiben, übersetzen und auf der originalen Greenfoot-Engine laufen lassen. Alles passiert auf dem eigenen Gerät, es gibt keinen Server und kein Konto.
+Greenfoot im Browser, ohne Installation: Projekte öffnen, Java schreiben, übersetzen und auf der originalen Greenfoot-Engine laufen lassen. Ein Konto ist nicht nötig. Projekte werden im Browser bearbeitet und auf diesem Gerät gespeichert. Die Java-Laufzeit kommt über das Internet.
 
-**Starten:** `app/ide/` auf GitHub Pages, oder lokal mit `npm start` und dann <http://localhost:8080/app/ide/>.
+**[Greenfoot Web öffnen](https://hld22.github.io/greenfoot-web/)**
+
+## Im Unterricht starten
+
+1. Wähle im Projektfenster „Beispiel: Käfergarten“ und warte, bis die Welt erscheint.
+2. Öffne „Arbeitsblätter“. Lies [Auf Käferspur](projects/examples/kaefergarten/Kaeferspur.pdf) direkt neben `Kaefer.java`. Die Simulation pausiert beim Öffnen.
+3. Probiere einen Aufruf in `act()` aus. „Vorschläge“ oder Strg + Leertaste zeigt Methoden, Variablen und Java-Blöcke. Mit Tab wechselst du zwischen Platzhaltern.
+4. Vollständig geklammerte Blöcke bekommen eine Hintergrundfarbe. Die Legende steht links unter „Farben im Code“. Mit dem Pfeil neben der Zeilennummer kannst du den Block einklappen.
+5. „Tipps“ öffnet die Büroklammer. Sie nutzt lokale Regeln für den geöffneten Code und die letzte passende Compiler-Meldung. Sie kann sich irren. Es gibt keinen externen KI-Dienst.
+6. Schließe das Arbeitsblatt und teste mit „Act“ einen einzelnen Schritt. „Start“ lässt das Programm laufen. „Zoom“ ändert die Ansicht unabhängig vom Tempo.
+7. Nutze „Als ZIP speichern“, bevor du den Computer wechselst. Ein geteiltes Browserprofil kann auch zuvor gespeicherte Projekte anzeigen.
+
+[Eigene Projekte mit Arbeitsblättern vorbereiten](projects/README.md) · [Daten und Lizenzen](https://hld22.github.io/greenfoot-web/licenses/)
 
 ## Was geht
 
@@ -42,6 +54,6 @@ Mehr dazu: [Architektur](docs/ARCHITECTURE.md), [Tests](tests/README.md), [Beisp
 
 Die Engine stammt aus Greenfoot 3.7.1 (GPL v2 mit Classpath Exception). Alle Lizenztexte und Quellen stehen unter [licenses/](licenses/).
 
-Java im Browser: [Built with CheerpJ](https://cheerpj.com). Die kostenlose Community-Lizenz gilt für private Nutzung, Bildung zum Selbstlernen und nicht kommerzielle freie Software. Ob der Einsatz an einer Schule darunter fällt, sollte vorher beim Hersteller erfragt werden: <https://cheerpj.com/docs/licensing>.
+Java im Browser: [Built with CheerpJ](https://cheerpj.com). Der Anbieter zählt Bildungszwecke zur kostenlosen Community-Lizenz. Für den konkreten Einsatz gelten die [Bedingungen des Anbieters](https://cheerpj.com/licensing/).
 
 Copyright by Hauke Held
